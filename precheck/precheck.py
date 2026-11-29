@@ -49,6 +49,10 @@ def load_layers(tech: str, only_valid: bool = True):
     return layers
 
 
+# Same pattern as LibreLane's MagicOutputProcessor
+MAGIC_READ_ERROR = re.compile(r"Error while reading cell(?!.*Warning:).*")
+
+
 def magic_drc(gds: str, toplevel: str):
     logging.info(f"Running magic DRC on {gds} (module={toplevel})")
 
@@ -66,7 +70,18 @@ def magic_drc(gds: str, toplevel: str):
             f"{REPORTS_PATH}/magic_drc.txt",
             f"{REPORTS_PATH}/magic_drc.mag",
         ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        errors="replace",
     )
+    print(magic.stdout, end="")
+
+    # Magic skips shapes it cannot read (e.g. a layer missing from the tech file's
+    # cifinput) and still exits 0, but LibreLane fails the shuttle build on them.
+    read_errors = MAGIC_READ_ERROR.findall(magic.stdout)
+    if read_errors:
+        raise PrecheckFailure(f"Magic could not read the GDS: {'; '.join(read_errors)}")
 
     if magic.returncode != 0:
         if not has_sky130_devices(gds):

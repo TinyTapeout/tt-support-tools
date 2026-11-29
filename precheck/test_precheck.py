@@ -73,6 +73,19 @@ def gds_fail_nwell_poly(tmp_path_factory: pytest.TempPathFactory):
 
 
 @pytest.fixture(scope="session")
+def gds_magic_unknown_layer(tmp_path_factory: pytest.TempPathFactory):
+    """Creates a GDS with areaid.analog, a valid sky130 layer that Magic cannot read."""
+    gds_file = tmp_path_factory.mktemp("gds") / "TEST_magic_unknown_layer.gds"
+    layout = pya.Layout()
+    top_cell = layout.create_cell("TEST_magic_unknown_layer")
+    analog_info = gds_layers["areaid.analog"]
+    analog = layout.layer(analog_info.layer, analog_info.data_type)
+    top_cell.shapes(analog).insert(pya.DBox(0, 0, 5, 5))
+    layout.write(str(gds_file))
+    return str(gds_file)
+
+
+@pytest.fixture(scope="session")
 def gds_fail_metal5_poly(tmp_path_factory: pytest.TempPathFactory):
     """Creates a GDS with drawings on layer5, should fail our precheck."""
     gds_file = tmp_path_factory.mktemp("gds") / "TEST_met5_error.gds"
@@ -862,6 +875,12 @@ def test_magic_drc_pass(gds_valid: str):
 def test_magic_drc_fail(gds_fail_met1_poly: str):
     with pytest.raises(precheck.PrecheckFailure):
         precheck.magic_drc(gds_fail_met1_poly, "TEST_met1_error")
+
+
+@sky130A_only
+def test_magic_drc_unknown_layer(gds_magic_unknown_layer: str):
+    with pytest.raises(precheck.PrecheckFailure, match="Unknown layer/datatype"):
+        precheck.magic_drc(gds_magic_unknown_layer, "TEST_magic_unknown_layer")
 
 
 @sky130A_only
