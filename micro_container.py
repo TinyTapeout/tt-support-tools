@@ -96,6 +96,26 @@ MICRO_CONTAINER_TECH: Dict[TechName, MicroContainerTech] = {
         # nwell.2a (1.27 um) is larger, but the core margins keep cell nwell 2.5 um inside.
         slot_gap=0.4,
     ),
+    "gf180mcuD": MicroContainerTech(
+        site=(0.56, 3.92),
+        margin_sites=(6, 1),
+        pin_via="Via3",
+        input_gate_area=0.396,
+        # M1.2b, M2.2b, M3.2b (> 10 um wide)
+        edge_clearance={"Metal1": 0.3, "Metal2": 0.3, "Metal3": 0.3},
+        router_spacing={"Metal1": 0.23, "Metal2": 0.28, "Metal3": 0.28},
+        # V3.1 via with V3.3c/V3.4b end-of-line enclosure; landing pads half way between
+        # the pins (3.36 um apart)
+        via_pad=(0.38, 0.38),
+        landing=(0.6, 0.38),
+        jump=1.68,
+        landing_clearance=0.6,
+        via_size=0.26,
+        bridge_half_width=0.19,
+        # One row: more than NW.2b_MV (1.7 um, Nwell of a different potential), the
+        # largest spacing of the standard cell layers
+        slot_gap=3.92,
+    ),
 }
 
 
