@@ -2,6 +2,8 @@ import json
 import os
 from typing import Dict, List, Literal, Pattern, Protocol, Tuple, TypedDict, Union
 
+import yaml
+
 TechName = Literal["sky130A", "ihp-sg13g2", "ihp-sg13cmos5l", "gf180mcuD", "fpgaUp5k"]
 
 
@@ -368,3 +370,11 @@ tech_map: dict[TechName, Tech] = {
     "sky130A": Sky130Tech(),
     "fpgaUp5k": FpgaTech(),
 }
+
+
+def tile_sizes(pdk: TechName) -> Dict[str, str]:
+    if tech_map[pdk].is_fpga:
+        return {}
+    script_dir = os.path.dirname(os.path.realpath(__file__))
+    with open(os.path.join(script_dir, "tech", pdk, "tile_sizes.yaml")) as f:
+        return yaml.safe_load(f)
