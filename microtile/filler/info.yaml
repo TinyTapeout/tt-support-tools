@@ -1,0 +1,7 @@
+project:
+  title: "Micro tile filler"
+  description: "Fills an empty slot of a micro tile container: outputs tied low"
+  tiles: "micro"
+  top_module: "tt_um_microtile_filler"
+  source_files:
+    - "tt_um_microtile_filler.v"
