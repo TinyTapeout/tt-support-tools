@@ -160,6 +160,8 @@ class ShuttleConfig:
                     p for p in self.projects if p.info.top_module == module_name
                 )
                 project.mux_address = mux_address
+                for micro_tile in project.micro_tiles:
+                    micro_tile.mux_address = mux_address
                 project_info: ShuttleIndexProject = {
                     "macro": module_name,
                     "address": mux_address,
