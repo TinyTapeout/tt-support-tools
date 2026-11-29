@@ -258,8 +258,8 @@ micro_power_pins_min_width = {
     "gf180mcuD": 800,  # 0.8 um
 }
 # Layers that must stay empty in a micro tile: those that belong to the container and, for
-# sky130A, those whose spacing rules reach further than the container keeps clear around a
-# micro tile (no standard cell uses them)
+# sky130A and gf180mcuD, those whose spacing rules reach further than the container keeps
+# clear around a micro tile (no standard cell uses them)
 micro_forbidden_layers = {
     "sky130A": [
         "via3.drawing",
@@ -281,7 +281,17 @@ micro_forbidden_layers = {
         "Metal4.pin",
         "Metal4.text",
     ],
-    "gf180mcuD": ["Via3", "Metal4", "Metal4_Label"],
+    "gf180mcuD": [
+        "Via3",
+        "Metal4",
+        "Metal4_Label",
+        "DNWELL",  # DN.2b: 5.42 um to DNWELL of a different potential
+        "LDMOS_XTOR",  # LDMOS marker; MDP.17a: guard ring within 40 um
+        "MVSD",  # MDN.9: LDNMOS drain 4 um to NCOMP
+        "MVPSD",  # MDP.15: its DNWELL 6 um to any DNWELL
+        "NDMY",  # DE.4: 20 um to NDMY
+        "FuseTop",  # MIM capacitor; MIM.1: bottom plate 1.2 um to routing metal
+    ],
 }
 boundary_layer = {
     "sky130A": "prBoundary.boundary",
