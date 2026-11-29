@@ -38,6 +38,8 @@ class Tech(Protocol):
     label_layers: List[Tuple[int, int]]
     """ These layers are hardly visible and will also be removed from the SVG render of the layout """
     buried_layers: List[Tuple[int, int]]
+    """ GDS layer/datatype by "<layer>.<purpose>", the names of the PDK's layer properties (e.g. "met3.pin"). Only the layers the micro tile container draws or reads. """
+    gds_layers: Dict[str, Tuple[int, int]]
     """ Cells with names matching this regex will have their layers shuffled in the SVG render """
     scramble_cells: None | str | Pattern
     """ Default name of the mux config YAML file. """
@@ -115,6 +117,16 @@ class Sky130Tech(Tech):
         (81, 4),  # areaid.standardc
         (70, 20),  # met3.drawing
     ]
+    gds_layers = {
+        "li1.drawing": (67, 20),
+        "met1.drawing": (68, 20),
+        "met2.drawing": (69, 20),
+        "met3.drawing": (70, 20),
+        "met3.pin": (70, 16),
+        "met3.label": (70, 5),
+        "via3.drawing": (70, 44),
+        "met4.drawing": (71, 20),
+    }
     scramble_cells = None
     mux_config_yaml_name = "sky130.yaml"
     mux_macros = [
@@ -172,6 +184,7 @@ class IHPG2Tech(Tech):
         (51, 0),  # HeatTrans.drawing
         (189, 4),  # prBoundary.boundary
     ]
+    gds_layers = {}
     scramble_cells = "sg13g2_"
     mux_config_yaml_name = "ihp-sg13g2.yaml"
     mux_macros = [
@@ -312,6 +325,7 @@ class GF180MCUDTech(Tech):
     buried_layers = [
         # TODO: add buried layers
     ]
+    gds_layers = {}
     scramble_cells = "gf180mcu_fd_sc_"
     mux_config_yaml_name = "gf180mcuD.yaml"
     mux_macros = [
@@ -351,6 +365,7 @@ class FpgaTech(Tech):
     micro_librelane_config = {}
     label_layers = []
     buried_layers = []
+    gds_layers = {}
     scramble_cells = None
     mux_config_yaml_name = ""
     mux_macros = []

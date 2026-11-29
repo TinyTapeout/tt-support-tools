@@ -1,0 +1,7 @@
+project:
+  title: "Micro tile container"
+  description: "Four micro tile projects in a single Tiny Tapeout tile"
+  tiles: "1x1"
+  top_module: "tt_um_microtile_container"
+  source_files:
+    - "tt_um_microtile_container.v"
