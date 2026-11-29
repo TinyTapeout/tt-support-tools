@@ -10,17 +10,17 @@ import subprocess
 import typing
 
 import chevron
-import klayout.db as pya
 import yaml
 from git.repo import Repo
 
 import git_utils
 from config_utils import override_config, read_config, write_config
 from doc_utils import DocsHelper
+from librelane_utils import librelane_user_config, write_oas, write_pdk_json
 from markdown_utils import limit_markdown_headings
 from project_info import ProjectInfo, ProjectYamlError
 from render_utils import render_png, render_svg
-from tech import TechName, tech_map
+from tech import TechName, tech_map, tile_sizes
 
 PINOUT_KEYS = [
     "ui[0]",
@@ -87,7 +87,7 @@ class Project:
         yaml_path = os.path.join(self.local_dir, "info.yaml")
         try:
             with open(yaml_path) as fh:
-                self.info = ProjectInfo(yaml.safe_load(fh), self.get_tile_sizes())
+                self.info = ProjectInfo(yaml.safe_load(fh), tile_sizes(self.pdk))
         except FileNotFoundError:
             logging.error(
                 f"yaml file not found for {self} - do you need to --clone the project repos?"
@@ -364,16 +364,6 @@ class Project:
         else:
             return os.path.join(self.local_dir, f"{self.info.top_module}.v")
 
-    def get_tile_sizes(self):
-        if self.tech.is_fpga:
-            return {}
-        tile_sizes_yaml = f"tech/{self.pdk}/tile_sizes.yaml"
-        with open(
-            os.path.join(os.path.dirname(__file__), tile_sizes_yaml), "r"
-        ) as stream:
-            tile_sizes = yaml.safe_load(stream)
-        return tile_sizes
-
     # name of the gds file
     def get_macro_gds_filename(self):
         return f"{self.info.top_module}.gds"
@@ -498,25 +488,13 @@ class Project:
             self.fetch_wokwi_files()
         self.check_ports()
         logging.info("creating include file")
-        tiles = self.info.tiles
-        tile_sizes = self.get_tile_sizes()
-        die_area = tile_sizes[tiles]
-        def_suffix = self.tech.def_suffix
-        def_template = (
-            f"dir::../tt/tech/{self.pdk}/def/tt_block_{tiles}_{def_suffix}.def"
+        config = librelane_user_config(
+            self.pdk,
+            self.info.tiles,
+            self.info.top_module,
+            [f"dir::{src}" for src in self.sources],
+            f"dir::../tt/tech/{self.pdk}",
         )
-        config = {
-            "DESIGN_NAME": self.info.top_module,
-            "VERILOG_FILES": [f"dir::{src}" for src in self.sources],
-            "DIE_AREA": die_area,
-            "FP_DEF_TEMPLATE": def_template,
-            "VDD_PIN": "VPWR",
-            "GND_PIN": "VGND",
-            "RT_MAX_LAYER": self.tech.project_top_metal_layer,
-        }
-        config.update(self.tech.librelane_config)
-        if self.info.is_micro:
-            config.update(self.tech.micro_librelane_config)
         write_config(config, os.path.join(self.src_dir, "user_config"), ("json",))
         self.create_merged_config()
 
@@ -570,17 +548,7 @@ class Project:
         run_dir = os.path.join(self.local_dir, "runs/wokwi")
         with open(os.path.join(run_dir, "resolved.json"), "r") as f:
             ll_config = json.load(f)
-        librelane_version = ll_config["meta"]["librelane_version"]
-        with open(os.path.join(run_dir, "pdk.json"), "w") as f:
-            pdk_version_info = self.tech.read_pdk_version(ll_config["PDK_ROOT"])
-            pdk_json = {
-                "FLOW_NAME": "LibreLane",
-                "FLOW_VERSION": librelane_version,
-                "PDK": ll_config["PDK"],
-                "PDK_SOURCE": pdk_version_info["source"],
-                "PDK_VERSION": pdk_version_info["version"],
-            }
-            json.dump(pdk_json, f, indent=2)
+        write_pdk_json(self.tech, ll_config, os.path.join(run_dir, "pdk.json"))
 
         os.chdir(cwd)
 
@@ -594,14 +562,9 @@ class Project:
         run_dir = os.path.join(self.local_dir, "runs/wokwi")
         final_dir = os.path.join(run_dir, "final")
 
-        # Convert to OAS:
-        # strm2oas tt_submission/${TOP_MODULE}.gds tt_submission/${TOP_MODULE}.oas
         oas_file = os.path.join("tt_submission", f"{top_module}.oas")
         gds_file = os.path.join(final_dir, "gds", f"{top_module}.gds")
-        layout = pya.Layout()
-        layout.read(gds_file)
-        layout.set_property("TT_PDK", self.pdk)
-        layout.write(oas_file)
+        write_oas(gds_file, oas_file, self.pdk)
 
         files_to_copy = [
             os.path.join(run_dir, "pdk.json"),
