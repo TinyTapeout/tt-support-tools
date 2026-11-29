@@ -58,6 +58,8 @@ class Project:
     analog_pins: tuple[int, ...]
     commit_id: str
     sort_id: int
+    # Micro tile container: its micro tiles in slot order
+    micro_tiles: typing.List["Project"]
 
     def __init__(
         self,
@@ -66,9 +68,11 @@ class Project:
         local_dir: str,
         pdk: TechName,
         is_user_project: bool,
+        micro_tiles: typing.Sequence["Project"] = (),
     ):
         self.git_url = git_url
         self.pdk = pdk
+        self.micro_tiles = list(micro_tiles)
         self.tech = tech_map[pdk]
         self.index = index
         self.local_dir = os.path.realpath(local_dir)
@@ -87,7 +91,11 @@ class Project:
         yaml_path = os.path.join(self.local_dir, "info.yaml")
         try:
             with open(yaml_path) as fh:
-                self.info = ProjectInfo(yaml.safe_load(fh), tile_sizes(self.pdk))
+                self.info = ProjectInfo(
+                    yaml.safe_load(fh),
+                    tile_sizes(self.pdk),
+                    is_micro_container=bool(self.micro_tiles),
+                )
         except FileNotFoundError:
             logging.error(
                 f"yaml file not found for {self} - do you need to --clone the project repos?"

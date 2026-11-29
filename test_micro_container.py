@@ -1,14 +1,83 @@
 import json
 import os
+from types import SimpleNamespace
 from typing import Dict, List
 
 import klayout.db as pya
 import pytest
+import yaml
 
 import micro_container as mc
+from project_info import ProjectInfo
+from shuttle import micro_tile_index_entries
 from tech import TechName, tech_map, tile_sizes
 
 PDK: TechName = "sky130A"
+
+
+def micro_project(name: str, sort_id: int):
+    info = SimpleNamespace(
+        top_module=name, title=f"Title {name}", author="Author", tiles="micro"
+    )
+    return SimpleNamespace(
+        info=info,
+        sort_id=sort_id,
+        git_url=f"https://github.com/example/{name}",
+        commit_id="0" * 40,
+    )
+
+
+def test_groups_in_submission_order():
+    projects = [
+        micro_project(f"tt_um_m{i}", sort_id)
+        for i, sort_id in enumerate([50, 10, 40, 30, 20, 60])
+    ]
+    groups = mc.make_groups(projects)
+    assert [[m.info.top_module for m in g] for g in groups] == [
+        ["tt_um_m1", "tt_um_m4", "tt_um_m3", "tt_um_m2"],
+        ["tt_um_m0", "tt_um_m5"],
+    ]
+
+
+def test_index_entries():
+    container = SimpleNamespace(
+        micro_tiles=[micro_project("tt_um_a", 1), micro_project("tt_um_b", 2)], pdk=PDK
+    )
+    info = {"macro": mc.group_name(0), "address": 37, "x": 1, "y": 4, "tiles": "1x1"}
+    entries = micro_tile_index_entries(container, info)  # type: ignore[arg-type]
+    slot = {"width": 70.38, "height": 51.68}
+    assert entries[0] == {
+        **info,
+        "type": "group",
+        "subtile_addr_bits": 2,
+        "subtile_slots": [
+            {"x": 0, "y": 0, **slot, "orientation": "N"},
+            {"x": 90.62, "y": 0, **slot, "orientation": "FN"},
+            {"x": 0, "y": 52.08, **slot, "orientation": "N"},
+            {"x": 90.62, "y": 52.08, **slot, "orientation": "FN"},
+        ],
+    }
+    assert [(e["macro"], e["address"], e["subtile_addr"]) for e in entries[1:]] == [
+        ("tt_um_a", 37, 0),
+        ("tt_um_b", 37, 1),
+    ]
+    assert {e["subtile_group"] for e in entries[1:]} == {mc.group_name(0)}
+
+
+def test_group_project(tmp_path):
+    members = [micro_project("tt_um_a", 7), micro_project("tt_um_b", 9)]
+    group_dir = mc.write_group_project(str(tmp_path), 0, members, "x", "1" * 40)
+    with open(os.path.join(group_dir, "info.yaml")) as f:
+        info = ProjectInfo(yaml.safe_load(f), tile_sizes(PDK), is_micro_container=True)
+    assert info.top_module == os.path.basename(group_dir) == mc.group_name(0)
+    with open(os.path.join(group_dir, "docs", "info.md")) as f:
+        assert f"| 3 | (empty: outputs low) | | `{mc.FILLER}` |" in f.read()
+
+    os.makedirs(os.path.join(tmp_path, mc.group_name(1)))
+    with pytest.raises(mc.MicroTileError, match="not a generated micro tile container"):
+        mc.write_group_project(str(tmp_path), 1, members, "x", "1" * 40)
+    mc.remove_groups(str(tmp_path))
+    assert os.listdir(tmp_path) == [mc.group_name(1)]
 
 
 def test_prepare(tmp_path, monkeypatch):
@@ -281,6 +350,93 @@ def test_power_port_without_metal_is_rejected(tmp_path):
     errors = mc.check_micro_tile(PDK, tile_dir, mc.FILLER)
     assert len(errors) == 1
     assert errors[0].startswith("VGND port") and "is not all" in errors[0]
+
+
+def test_assemble(tmp_path):
+    views = write_synthetic_views(str(tmp_path / "views"))
+    tile_dir = str(tmp_path / "tile")
+    os.makedirs(tile_dir)
+    write_interface_tile(tile_dir, "tt_um_example")
+    top = mc.group_name(0)
+    out = str(tmp_path / "out")
+    mc.assemble(PDK, top, out, [(tile_dir, "tt_um_example")], views)
+
+    layout = pya.Layout()
+    layout.read(os.path.join(out, f"{top}.oas"))
+    assert (
+        layout.cell(mc.PLACEHOLDER) is None
+        and layout.cell(mc.GENERIC_CONTAINER) is None
+    )
+    top_cell = layout.cell(top)
+    instances = sorted(top_cell.each_inst(), key=lambda i: i.cell.name)
+    assert [i.cell.name for i in instances] == ["tt_um_example"] + [mc.FILLER] * 3
+    # The container's pin layer metal in a slot: the jumpers' pins and the power vias
+    (width, height), interface = mc.template_interface(PDK)
+    tiles = [layout.cell(mc.FILLER), layout.cell("tt_um_example")]
+    metal = mc.own_region(layout, top_cell, mc.gds_layer(PDK, mc.pin_layer(PDK)), tiles)
+    expected = pya.Region()
+    for _, _, r in interface:
+        expected.insert(pya.DBox(*r).to_itype(layout.dbu))
+    for inst in instances:
+        tile = pya.Region(pya.DBox(0, 0, width, height).to_itype(layout.dbu))
+        stray = (metal & tile.transformed(inst.cplx_trans)) - expected.transformed(
+            inst.cplx_trans
+        )
+        assert stray.is_empty()
+
+    with open(os.path.join(out, f"{top}.v")) as f:
+        netlist = f.read()
+    assert f"module {top} " in netlist
+    assert [
+        f" {m} proj{i}" in netlist
+        for i, m in enumerate(["tt_um_example"] + [mc.FILLER] * 3, 1)
+    ] == [True] * 4
+    with open(os.path.join(out, f"{top}.lef")) as f:
+        assert f"MACRO {top}\n" in f.read()
+    assert sorted(os.listdir(out)) == sorted(
+        [f"{top}.oas", f"{top}.lef", f"{top}.v", f"{mc.FILLER}.v", "pdk.json"]
+    )
+
+
+def test_read_layout_into_shares_standard_cells_and_keeps_arrays(tmp_path):
+    """An identical standard cell is shared and another cell of the same name renamed;
+    instance arrays (a row of tap cells) stay whole."""
+    tap, decap = "sky130_fd_sc_hd__tapvpwrvgnd_1", "decap"
+
+    def cells(layout: pya.Layout, decap_width: int):
+        layer = layout.layer(*mc.gds_layer(PDK, "met1"))
+        layout.create_cell(tap).shapes(layer).insert(pya.Box(0, 0, 100, 100))
+        layout.create_cell(decap).shapes(layer).insert(pya.Box(0, 0, decap_width, 100))
+
+    container = pya.Layout()
+    cells(container, 200)
+    src = pya.Layout()
+    cells(src, 300)
+    top = src.create_cell("tt_um_example")
+    row = pya.Vector(1000, 0), pya.Vector(0, 1000), 20, 1
+    top.insert(pya.CellInstArray(src.cell(tap).cell_index(), pya.Trans(), *row))
+    top.insert(pya.CellInstArray(src.cell(decap).cell_index(), pya.Trans(0, 500)))
+    path = str(tmp_path / "tt_um_example.oas")
+    src.write(path)
+
+    cell = mc.read_layout_into(PDK, container, path, "tt_um_example")
+    assert sorted(c.name for c in container.each_cell()) == sorted(
+        [tap, decap, f"{decap}__tt_um_example", "tt_um_example"]
+    )
+    metal = pya.Region(
+        cell.begin_shapes_rec(container.layer(*mc.gds_layer(PDK, "met1")))
+    )
+    assert metal.area() == 20 * 100 * 100 + 300 * 100
+
+
+def test_assemble_rejects_a_container_with_moved_slots(tmp_path):
+    def move_slot(layout, top):
+        inst = next(top.each_inst())
+        inst.transform(pya.DTrans(0.01, 0))
+
+    views = write_synthetic_views(str(tmp_path / "views"), move_slot)
+    with pytest.raises(mc.MicroTileError, match="no slot has its micro tile at"):
+        mc.assemble(PDK, mc.group_name(0), str(tmp_path / "out"), [], views)
 
 
 def write_fake_runs(tmp_path):

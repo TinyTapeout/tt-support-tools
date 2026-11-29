@@ -5,6 +5,8 @@ MAX_ANALOG_PINS = 6
 
 # The 'tiles' value of a micro tile, which reaches a shuttle inside a container project
 MICRO_TILE_SIZE = "micro"
+# Top modules of the micro tile containers the tools generate for a shuttle
+MICRO_TILE_GROUP_PREFIX = "tt_um_microtile_group_"
 
 YAML_VERSION = 6
 
@@ -68,6 +70,7 @@ class ProjectInfo:
         yaml_data: Dict[str, Any],
         tile_sizes: Dict[str, str],
         require_pinout: bool = False,
+        is_micro_container: bool = False,
     ):
         errors: List[str] = []
 
@@ -177,6 +180,13 @@ class ProjectInfo:
             elif not top_module.startswith("tt_um_"):
                 errors.append(
                     "Top module must start with 'tt_um_' (e.g. tt_um_my_project)"
+                )
+            elif (
+                top_module.startswith(MICRO_TILE_GROUP_PREFIX)
+                and not is_micro_container
+            ):
+                errors.append(
+                    f"Top module must not start with '{MICRO_TILE_GROUP_PREFIX}' (reserved for micro tile containers)"
                 )
             else:
                 self.top_module = top_module
