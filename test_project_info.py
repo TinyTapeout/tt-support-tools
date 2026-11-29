@@ -257,6 +257,17 @@ class TestProjectInfoNonWokwiLanguage:
         ):
             ProjectInfo(valid_yaml_data, tile_sizes)
 
+    def test_top_module_with_the_micro_tile_group_prefix(
+        self, valid_yaml_data, tile_sizes
+    ):
+        valid_yaml_data["project"]["top_module"] = "tt_um_microtile_group_1"
+        with pytest.raises(
+            ProjectYamlError,
+            match="Top module must not start with 'tt_um_microtile_group_'",
+        ):
+            ProjectInfo(valid_yaml_data, tile_sizes)
+        ProjectInfo(valid_yaml_data, tile_sizes, is_micro_container=True)
+
     def test_missing_source_files(self, valid_yaml_data, tile_sizes):
         del valid_yaml_data["project"]["source_files"]
         with pytest.raises(

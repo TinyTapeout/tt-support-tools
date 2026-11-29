@@ -9,6 +9,7 @@ import git
 import klayout.db as pya
 import yaml
 
+import micro_container
 from config import Config
 from config_utils import merge_dicts
 from project import Project
@@ -39,6 +40,38 @@ def mux_id_to_xy(mux_id: int, total_mux_rows: int):
     x = (mux_id >> 1) & 1
     y = total_mux_rows // 2 - (2 * (mux_id & 1) - 1) * (mux_id >> 2) - (mux_id & 1)
     return x, y
+
+
+def micro_tile_index_entries(
+    container: Project, container_info: ShuttleIndexProject
+) -> List[ShuttleIndexProject]:
+    """Index entries of a micro tile container ("group") and its micro tiles
+    ("subtile"), which have its address and their slot as subtile address."""
+    entries: List[ShuttleIndexProject] = [
+        {
+            **container_info,
+            "type": "group",
+            "subtile_addr_bits": micro_container.SELECT_BITS,
+            "subtile_slots": micro_container.subtile_slots(container.pdk),
+        }
+    ]
+    for slot, micro_tile in enumerate(container.micro_tiles):
+        entries.append(
+            {
+                "macro": micro_tile.info.top_module,
+                "address": container_info["address"],
+                "x": container_info["x"],
+                "y": container_info["y"],
+                "tiles": micro_tile.info.tiles,
+                "repo": micro_tile.git_url,
+                "commit": micro_tile.commit_id,
+                "type": "subtile",
+                "subtile_addr": slot,
+                "subtile_addr_bits": micro_container.SELECT_BITS,
+                "subtile_group": container_info["macro"],
+            }
+        )
+    return entries
 
 
 class ShuttleConfig:
@@ -145,7 +178,10 @@ class ShuttleConfig:
                 if len(module["analog"]) > 0:
                     project_info["analog_pins"] = project.analog_pins
 
-                project_index.append(project_info)
+                if project.micro_tiles:
+                    project_index += micro_tile_index_entries(project, project_info)
+                else:
+                    project_index.append(project_info)
                 mux_index_reverse[module_name] = mux_address
 
         for project in self.projects:
@@ -175,6 +211,86 @@ class ShuttleConfig:
                 includes_file.write(
                     f"$(USER_PROJECT_VERILOG)/../projects/{project.info.top_module}/{project.info.top_module}.v\n"
                 )
+                if 0 < len(project.micro_tiles) < micro_container.GROUP_SIZE:
+                    includes_file.write(
+                        f"$(USER_PROJECT_VERILOG)/../projects/{project.info.top_module}/{micro_container.FILLER}.v\n"
+                    )
+                for micro_tile in project.micro_tiles:
+                    name = micro_tile.info.top_module
+                    includes_file.write(
+                        f"$(USER_PROJECT_VERILOG)/../projects/{name}/{name}.v\n"
+                    )
+
+    def micro_containers(self) -> List[Project]:
+        return [p for p in self.projects if p.micro_tiles]
+
+    def prepare_micro_containers(self):
+        pdk = self.config["pdk"]
+        if not self.micro_containers():
+            return
+        failed = False
+        for container in self.micro_containers():
+            for micro_tile in container.micro_tiles:
+                errors = micro_container.check_micro_tile(
+                    pdk, micro_tile.local_dir, micro_tile.info.top_module
+                )
+                for error in errors:
+                    logging.error(f"{micro_tile} {micro_tile.info.top_module}: {error}")
+                failed = failed or bool(errors)
+        if failed:
+            logging.error("some micro tiles do not fit the micro tile container")
+            exit(1)
+        micro_container.prepare(pdk)
+
+    def assemble_micro_containers(self, include_power_ports: bool):
+        pdk = self.config["pdk"]
+        if not self.micro_containers():
+            return
+        try:
+            views = micro_container.collect(pdk)
+        except micro_container.MicroTileError as e:
+            logging.error(e)
+            exit(1)
+        for container in self.micro_containers():
+            name = container.info.top_module
+            logging.info(f"assembling micro tile container {name}:")
+            try:
+                micro_container.assemble(
+                    pdk,
+                    name,
+                    container.local_dir,
+                    [(m.local_dir, m.info.top_module) for m in container.micro_tiles],
+                    views,
+                )
+            except micro_container.MicroTileError as e:
+                logging.error(f"{name}: {e}")
+                exit(1)
+            container.check_ports(include_power_ports)
+
+    def check_micro_containers(self):
+        failed = []
+        for container in self.micro_containers():
+            name = container.info.top_module
+            netlists = [container.get_gl_path()]
+            netlists += [m.get_gl_path() for m in container.micro_tiles]
+            if len(container.micro_tiles) < micro_container.GROUP_SIZE:
+                netlists.append(
+                    os.path.join(container.local_dir, f"{micro_container.FILLER}.v")
+                )
+            logging.info(f"LVS of micro tile container {name}")
+            lvs_match = micro_container.lvs_container(
+                self.config["pdk"],
+                container.local_dir,
+                name,
+                netlists,
+                os.path.join(container.local_dir, "check"),
+            )
+            logging.info(f"  {name}: LVS {'match' if lvs_match else 'mismatch'}")
+            if not lvs_match:
+                failed.append(name)
+        if failed:
+            logging.error(f"micro tile containers that failed LVS: {failed}")
+            exit(1)
 
     def list(self):
         for project in self.projects:
