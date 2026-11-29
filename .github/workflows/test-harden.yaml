@@ -96,13 +96,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pdk: [sky130A]
+        pdk: [sky130A, gf180mcuD]
 
     runs-on: ubuntu-24.04
 
     env:
       PDK_ROOT: /home/runner/pdk
-      # The LibreLane tt-gds-action uses for sky130A projects (shuttles pick their own)
+      # The LibreLane tt-gds-action uses for sky130A and gf180mcuD projects (shuttles pick
+      # their own)
       LIBRELANE_VERSION: '3.0.14'
 
     steps:

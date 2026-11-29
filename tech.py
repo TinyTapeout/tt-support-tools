@@ -325,7 +325,16 @@ class GF180MCUDTech(Tech):
     buried_layers = [
         # TODO: add buried layers
     ]
-    gds_layers = {}
+    gds_layers = {
+        "Metal1.drawing": (34, 0),
+        "Metal2.drawing": (36, 0),
+        "Metal3.drawing": (42, 0),
+        # Magic writes pins and their labels on the label layer
+        "Metal3.pin": (42, 10),
+        "Metal3.label": (42, 10),
+        "Via3.drawing": (40, 0),
+        "Metal4.drawing": (46, 0),
+    }
     scramble_cells = "gf180mcu_fd_sc_"
     mux_config_yaml_name = "gf180mcuD.yaml"
     mux_macros = [
