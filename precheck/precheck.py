@@ -53,9 +53,8 @@ def load_layers(tech: str, only_valid: bool = True):
 MAGIC_READ_ERROR = re.compile(r"Error while reading cell(?!.*Warning:).*")
 
 
-def magic_drc(gds: str, toplevel: str):
-    logging.info(f"Running magic DRC on {gds} (module={toplevel})")
-
+def run_magic(script: str, *args: str) -> subprocess.CompletedProcess[str]:
+    """Runs a Tcl script in batch Magic with the PDK's magicrc and echoes its output."""
     magic = subprocess.run(
         [
             "magic",
@@ -63,19 +62,30 @@ def magic_drc(gds: str, toplevel: str):
             "-dnull",
             "-rcfile",
             f"{PDK_ROOT}/{PDK_NAME}/libs.tech/magic/{PDK_NAME}.magicrc",
-            "magic_drc.tcl",
-            gds,
-            toplevel,
-            PDK_ROOT,
-            f"{REPORTS_PATH}/magic_drc.txt",
-            f"{REPORTS_PATH}/magic_drc.mag",
+            script,
+            *args,
         ],
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
         errors="replace",
     )
     print(magic.stdout, end="")
+    return magic
+
+
+def magic_drc(gds: str, toplevel: str):
+    logging.info(f"Running magic DRC on {gds} (module={toplevel})")
+
+    magic = run_magic(
+        "magic_drc.tcl",
+        gds,
+        toplevel,
+        PDK_ROOT,
+        f"{REPORTS_PATH}/magic_drc.txt",
+        f"{REPORTS_PATH}/magic_drc.mag",
+    )
 
     # Magic skips shapes it cannot read (e.g. a layer missing from the tech file's
     # cifinput) and still exits 0, but LibreLane fails the shuttle build on them.
