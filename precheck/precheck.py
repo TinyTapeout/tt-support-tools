@@ -30,7 +30,8 @@ from tech_data import (
 PDK_ROOT = os.getenv("PDK_ROOT")
 PDK_NAME = os.getenv("PDK") or "sky130A"
 LYP_DIR = f"{PDK_ROOT}/{PDK_NAME}/libs.tech/klayout/tech"
-REPORTS_PATH = os.path.join(os.path.dirname(os.path.realpath(__file__)), "reports")
+PRECHECK_DIR = os.path.dirname(os.path.realpath(__file__))
+REPORTS_PATH = os.path.join(PRECHECK_DIR, "reports")
 
 if not PDK_ROOT:
     logging.error("PDK_ROOT environment variable not set")
@@ -64,7 +65,7 @@ def run_magic(script: str, *args: str) -> subprocess.CompletedProcess[str]:
             "-dnull",
             "-rcfile",
             f"{PDK_ROOT}/{PDK_NAME}/libs.tech/magic/{PDK_NAME}.magicrc",
-            script,
+            os.path.join(PRECHECK_DIR, script),
             *args,
         ],
         stdin=subprocess.DEVNULL,
