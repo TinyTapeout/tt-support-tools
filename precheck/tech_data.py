@@ -176,6 +176,12 @@ lyp_filename = {
     "gf180mcuD": "gf180mcu.lyp",
 }
 
+# Loaded into Magic before the project LEF, as the shuttle build does
+tech_lef = {
+    "sky130A": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef",
+    "gf180mcuD": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef",
+}
+
 # TODO: read layer numbers from lyp file
 valid_lef_port_layers = {
     "sky130A": {

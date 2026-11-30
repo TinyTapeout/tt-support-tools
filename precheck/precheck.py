@@ -22,6 +22,7 @@ from tech_data import (
     forbidden_layers,
     lyp_filename,
     micro_forbidden_layers,
+    tech_lef,
     tech_names,
     valid_layers,
 )
@@ -49,8 +50,9 @@ def load_layers(tech: str, only_valid: bool = True):
     return layers
 
 
-# Same pattern as LibreLane's MagicOutputProcessor
+# Same patterns as LibreLane's MagicOutputProcessor
 MAGIC_READ_ERROR = re.compile(r"Error while reading cell(?!.*Warning:).*")
+MAGIC_LEF_READ_ERROR = re.compile(r"LEF read.*\(Error\).*")
 
 
 def run_magic(script: str, *args: str) -> subprocess.CompletedProcess[str]:
@@ -97,6 +99,23 @@ def magic_drc(gds: str, toplevel: str):
         if not has_sky130_devices(gds):
             logging.warning("No sky130 devices present - was the design flattened?")
         raise PrecheckFailure("Magic DRC failed")
+
+
+def magic_lef_read(lef: str):
+    logging.info(f"Reading {lef} with magic")
+
+    magic = run_magic(
+        "magic_lef_read.tcl", f"{PDK_ROOT}/{PDK_NAME}/{tech_lef[PDK_NAME]}", lef
+    )
+
+    # Magic skips what it cannot parse (e.g. an unknown layer) and still exits 0,
+    # but LibreLane fails the shuttle build on it.
+    read_errors = MAGIC_LEF_READ_ERROR.findall(magic.stdout)
+    if read_errors:
+        raise PrecheckFailure(f"Magic could not read the LEF: {'; '.join(read_errors)}")
+
+    if magic.returncode != 0:
+        raise PrecheckFailure("Magic LEF read failed")
 
 
 def check_drc_report(check: str, report_file: str):
@@ -545,6 +564,11 @@ def main():
             "name": "Magic DRC",
             "check": lambda: magic_drc(gds_file, top_module),
             "techs": ["sky130A"],
+        },
+        {
+            "name": "Magic LEF read",
+            "check": lambda: magic_lef_read(lef_file),
+            "techs": list(tech_lef),
         },
         {
             "name": "KLayout FEOL",

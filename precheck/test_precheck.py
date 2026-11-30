@@ -429,6 +429,27 @@ def verilog_lef_missing_use_ground(tmp_path_factory: pytest.TempPathFactory):
 
 
 @pytest.fixture(scope="session")
+def lef_unknown_layer(tmp_path_factory: pytest.TempPathFactory):
+    """Creates a LEF with an obstruction on a layer that Magic does not know."""
+    lef_file = tmp_path_factory.mktemp("lef") / "TEST_lef_unknown_layer.lef"
+    lef_data = """
+        VERSION 5.8 ;
+        MACRO TEST_lef_unknown_layer
+          CLASS BLOCK ;
+          ORIGIN 0 0 ;
+          SIZE 161 BY 111.52 ;
+          OBS
+            LAYER OVERLAP ;
+              RECT 0 0 161 111.52 ;
+          END
+        END TEST_lef_unknown_layer
+        END LIBRARY
+    """
+    open(lef_file, "w").write(textwrap.dedent(lef_data))
+    return str(lef_file)
+
+
+@pytest.fixture(scope="session")
 def gds_invalid_layer(tmp_path_factory: pytest.TempPathFactory):
     """Creates a GDS with a layer/datatype not defined in sky130."""
     gds_file = tmp_path_factory.mktemp("gds") / "TEST_invalid_layer.gds"
@@ -881,6 +902,24 @@ def test_magic_drc_fail(gds_fail_met1_poly: str):
 def test_magic_drc_unknown_layer(gds_magic_unknown_layer: str):
     with pytest.raises(precheck.PrecheckFailure, match="Unknown layer/datatype"):
         precheck.magic_drc(gds_magic_unknown_layer, "TEST_magic_unknown_layer")
+
+
+@sky130A_only
+def test_magic_lef_read_pass(gds_lef_analog_example: tuple[str, str]):
+    _, lef_file = gds_lef_analog_example
+    precheck.magic_lef_read(lef_file)
+
+
+def test_magic_lef_read_unknown_layer(lef_unknown_layer: str):
+    with pytest.raises(
+        precheck.PrecheckFailure, match='Don\'t know how to parse layer "OVERLAP"'
+    ):
+        precheck.magic_lef_read(lef_unknown_layer)
+
+
+def test_magic_lef_read_missing_file(tmp_path: Path):
+    with pytest.raises(precheck.PrecheckFailure, match="Magic LEF read failed"):
+        precheck.magic_lef_read(str(tmp_path / "missing.lef"))
 
 
 @sky130A_only
