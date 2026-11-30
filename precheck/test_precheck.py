@@ -5,22 +5,29 @@ import textwrap
 from pathlib import Path
 
 import klayout.db as pya
-import klayout_tools
 import pytest
+from tech_data import tech_lef
 
 import precheck
 
 PDK_ROOT = os.getenv("PDK_ROOT")
 PDK_NAME = os.getenv("PDK") or "sky130A"
-LYP_NAME = "gf180mcu" if PDK_NAME == "gf180mcuD" else PDK_NAME
-LYP_FILE = f"{PDK_ROOT}/{PDK_NAME}/libs.tech/klayout/tech/{LYP_NAME}.lyp"
-gds_layers = klayout_tools.parse_lyp_layers(LYP_FILE)
+gds_layers = precheck.load_layers(PDK_NAME)
 
 sky130A_only = pytest.mark.skipif(
     PDK_NAME != "sky130A", reason="test only valid for PDK=sky130A"
 )
 gf180mcuD_only = pytest.mark.skipif(
     PDK_NAME != "gf180mcuD", reason="test only valid for PDK=gf180mcuD"
+)
+ihp_sg13g2_only = pytest.mark.skipif(
+    PDK_NAME != "ihp-sg13g2", reason="test only valid for PDK=ihp-sg13g2"
+)
+ihp_sg13cmos5l_only = pytest.mark.skipif(
+    PDK_NAME != "ihp-sg13cmos5l", reason="test only valid for PDK=ihp-sg13cmos5l"
+)
+magic_lef_read_only = pytest.mark.skipif(
+    PDK_NAME not in tech_lef, reason=f"no Magic LEF read check for PDK={PDK_NAME}"
 )
 
 
@@ -884,6 +891,21 @@ def gds_gf180_drc_fail(tmp_path_factory: pytest.TempPathFactory):
     return str(gds_file)
 
 
+@pytest.fixture(scope="session")
+def gds_ihp_drc_fail(tmp_path_factory: pytest.TempPathFactory):
+    """Creates a GDS with a Metal1 spacing violation (rule M1.b)."""
+    gds_file = tmp_path_factory.mktemp("gds") / "TEST_ihp_drc_fail.gds"
+    layout = pya.Layout()
+    metal1_info = gds_layers["Metal1.drawing"]
+    metal1 = layout.layer(metal1_info.layer, metal1_info.data_type)
+    top_cell = layout.create_cell("TEST_ihp_drc_fail")
+    # Two wide Metal1 shapes spaced 0.1um apart, below the min spacing rule.
+    top_cell.shapes(metal1).insert(pya.DBox(0, 0, 1, 1))
+    top_cell.shapes(metal1).insert(pya.DBox(1.1, 0, 2.1, 1))
+    layout.write(str(gds_file))
+    return str(gds_file)
+
+
 # TESTS
 
 
@@ -910,6 +932,7 @@ def test_magic_lef_read_pass(gds_lef_analog_example: tuple[str, str]):
     precheck.magic_lef_read(lef_file)
 
 
+@magic_lef_read_only
 def test_magic_lef_read_unknown_layer(lef_unknown_layer: str):
     with pytest.raises(
         precheck.PrecheckFailure, match='Don\'t know how to parse layer "OVERLAP"'
@@ -917,6 +940,7 @@ def test_magic_lef_read_unknown_layer(lef_unknown_layer: str):
         precheck.magic_lef_read(lef_unknown_layer)
 
 
+@magic_lef_read_only
 def test_magic_lef_read_missing_file(tmp_path: Path):
     with pytest.raises(precheck.PrecheckFailure, match="Magic LEF read failed"):
         precheck.magic_lef_read(str(tmp_path / "missing.lef"))
@@ -1432,3 +1456,21 @@ def test_antenna_fail(gds_antenna_fail: str):
         match="Klayout antenna failed with 1 DRC violations",
     ):
         precheck.klayout_gf180mcuD_antenna(gds_antenna_fail, "TEST_antenna_fail")
+
+
+@ihp_sg13g2_only
+def test_ihp_sg13g2_drc_fail(gds_ihp_drc_fail: str):
+    with pytest.raises(
+        precheck.PrecheckFailure,
+        match="Klayout sg13g2 failed with 1 DRC violations",
+    ):
+        precheck.klayout_sg13g2(gds_ihp_drc_fail)
+
+
+@ihp_sg13cmos5l_only
+def test_ihp_sg13cmos5l_drc_fail(gds_ihp_drc_fail: str):
+    with pytest.raises(
+        precheck.PrecheckFailure,
+        match="Klayout sg13cmos5l failed with 1 DRC violations",
+    ):
+        precheck.klayout_sg13cmos5l(gds_ihp_drc_fail)

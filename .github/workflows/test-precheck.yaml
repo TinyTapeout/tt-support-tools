@@ -1,4 +1,4 @@
-name: Precheck Tests (gf180mcu)
+name: Precheck Tests
 
 on:
   push:
@@ -7,10 +7,22 @@ on:
 
 jobs:
   test-precheck:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pdk: sky130A
+            pdk_version: d56f8a8ea0f9171cbdc5273035907b93f3f3bed7
+          - pdk: ihp-sg13g2
+            pdk_version: c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c
+          - pdk: ihp-sg13cmos5l
+            pdk_version: e73adb4045731ddec21634146d536380057f6a26
+          - pdk: gf180mcuD
+            pdk_version: e8daeda73ca8f5814dbc0b11d1d05802251a3750
+
     runs-on: ubuntu-latest
     env:
       PDK_ROOT: /home/runner/pdk
-      PDK_VERSION: e8daeda73ca8f5814dbc0b11d1d05802251a3750
 
     steps:
       - name: Check out code
@@ -26,11 +38,11 @@ jobs:
         working-directory: precheck
         run: pip install -r requirements.txt
 
-      - name: Install Gf180mcu PDK
+      - name: Install ${{ matrix.pdk }} PDK
         uses: TinyTapeout/ciel-action@v1
         with:
-          pdk_name: gf180mcu
-          pdk_version: ${{ env.PDK_VERSION }}
+          pdk_name: ${{ matrix.pdk }}
+          pdk_version: ${{ matrix.pdk_version }}
           pdk_root: ${{ env.PDK_ROOT }}
 
       - name: Install Nix
@@ -45,7 +57,7 @@ jobs:
 
       - name: Run tests
         working-directory: precheck
-        run: nix-shell --run "PDK=gf180mcuD pytest --junit-xml=test_results.xml"
+        run: nix-shell --run "PDK=${{ matrix.pdk }} pytest --junit-xml=test_results.xml"
         
       - name: Test Summary
         uses: test-summary/action@v2.6
