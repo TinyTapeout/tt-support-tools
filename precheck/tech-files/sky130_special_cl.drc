@@ -1,0 +1,34 @@
+source($input, $top_cell)
+report("SKY130 DRC runset", $report)
+flat
+threads($thr)
+verbose(true)
+
+nwell = polygons(64, 20)
+diff = polygons(65, 20)
+tap = polygons(65, 44)
+psdm = polygons(94, 20)
+hvi = polygons(75, 20)
+hvntm = polygons(125, 20)
+
+hvi.width(0.84, euclidian).output(
+    "hvi.width",
+    "hvi.width: min. hvi width 0.84um"
+)
+
+# The foundry measures hvntm after cutting out p-taps grown by 0.185um, so
+# p-taps inside hvntm can leave gaps that the drawn shapes don't have.
+ptap = (tap & psdm) - nwell
+hvntm_cut = hvntm - ptap.sized(0.185)
+
+hvntm_cut.space(0.7, euclidian).output(
+    "hvntm.space",
+    "hvntm.space: min. spacing of hvntm (minus ptap + 0.185um) 0.7um"
+)
+
+# Merge diff and tap to make cfom
+cfom = diff.or(tap)
+cfom.width(0.17, euclidian).output(
+    "cfom.width",
+    "cfom (diff + tap) width < 0.17um"
+)

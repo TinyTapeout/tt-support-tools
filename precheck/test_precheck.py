@@ -1187,6 +1187,45 @@ def test_lvtn_nwell_enclosure(tmp_path, margin: float):
 
 
 @sky130A_only
+@pytest.mark.parametrize(
+    "shapes, violations",
+    [
+        # hvi narrower than 0.84um
+        ([("hvi", (0, 0, 0.7, 5))], 1),
+        # a p-tap across hvntm cuts it into two pieces 0.57um apart
+        (
+            [
+                ("hvntm", (0, 0, 5, 5)),
+                ("tap", (2.4, -1, 2.6, 6)),
+                ("psdm", (2.2, -1.2, 2.8, 6.2)),
+            ],
+            1,
+        ),
+        # diff narrower than 0.17um
+        ([("diff", (0, 0, 0.15, 2))], 1),
+        ([("hvi", (0, 0, 1, 5)), ("hvntm", (0, 0, 5, 5)), ("diff", (0, 0, 0.2, 2))], 0),
+    ],
+)
+def test_special_cl(tmp_path, shapes: list, violations: int):
+    gds_file = str(tmp_path / "TEST_special_cl.gds")
+    layout = pya.Layout()
+    top_cell = layout.create_cell("TEST_special_cl")
+    for name, box in shapes:
+        info = gds_layers[f"{name}.drawing"]
+        layer = layout.layer(info.layer, info.data_type)
+        top_cell.shapes(layer).insert(pya.DBox(*box))
+    layout.write(gds_file)
+    if violations:
+        with pytest.raises(
+            precheck.PrecheckFailure,
+            match=f"Klayout special_cl failed with {violations} DRC violations",
+        ):
+            precheck.special_cl_check(gds_file, "TEST_special_cl")
+    else:
+        precheck.special_cl_check(gds_file, "TEST_special_cl")
+
+
+@sky130A_only
 def test_pin_analog_example(gds_lef_analog_example: tuple[str, str]):
     gds_file, lef_file = gds_lef_analog_example
     precheck.pin_check(

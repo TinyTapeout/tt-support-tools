@@ -9,6 +9,9 @@
 Extra rules which sky130A_mr.drc does not cover:
 - nwell_hvtp.drc: minimum width of hvtp AND nwell (0.38um)
 - nwell_lvtn.drc: minimum enclosure of lvtn by nwell (0.38um, lvtn.10, including touching edges)
+- sky130_special_cl.drc: rules from the foundry's special_CL_checks.drc:
+  hvi width (0.84um), hvntm spacing after cutting out p-taps grown by 0.185um (0.7um)
+  and width of diff + tap (cfom, 0.17um).
 
 ## IHP
 

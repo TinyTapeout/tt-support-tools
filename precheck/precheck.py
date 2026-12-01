@@ -393,6 +393,17 @@ def lvtn_nwell_check(gds: str, top_module: str):
     )
 
 
+def special_cl_check(gds: str, top_module: str):
+    """Run the foundry's extra sky130 checks: hvi width, hvntm spacing around p-taps and cfom width."""
+    extra_vars = {"thr": os.cpu_count(), "top_cell": top_module}
+    klayout_drc(
+        gds=gds,
+        check="special_cl",
+        script="sky130_special_cl.drc",
+        extra_vars=extra_vars,
+    )
+
+
 def analog_pin_check(
     gds: str,
     tech: str,
@@ -639,6 +650,11 @@ def main():
         {
             "name": "lvtn/nwell check",
             "check": lambda: lvtn_nwell_check(gds_file, top_module),
+            "techs": ["sky130A"],
+        },
+        {
+            "name": "Special CL check",
+            "check": lambda: special_cl_check(gds_file, top_module),
             "techs": ["sky130A"],
         },
         {
