@@ -18,7 +18,7 @@ jobs:
       PDK: ${{ matrix.pdk }}
       PDK_ROOT: /home/runner/pdk
       PROJECT_DIR: /home/runner/project
-      LIBRELANE_VERSION: '3.1.0.dev4'
+      LIBRELANE_VERSION: '3.1.0.dev8'
       TT_TOOL_ARGS: --pdk ${{ matrix.pdk }}
 
     steps:
