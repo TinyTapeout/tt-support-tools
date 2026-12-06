@@ -404,6 +404,17 @@ def special_cl_check(gds: str, top_module: str):
     )
 
 
+def ihp_pin_label_check(gds: str, top_module: str):
+    """Run a DRC check that IHP pins and pin labels are over their metal."""
+    extra_vars = {"thr": os.cpu_count(), "top_cell": top_module}
+    klayout_drc(
+        gds=gds,
+        check="ihp_pin_label",
+        script="ihp_pin_label.drc",
+        extra_vars=extra_vars,
+    )
+
+
 def analog_pin_check(
     gds: str,
     tech: str,
@@ -604,6 +615,12 @@ def main():
                 "pin_label_purposes_overlapping_drawing",
                 "pin_label_purposes_overlapping_drawing.rb.drc",
             ),
+            "techs": ["sky130A", "gf180mcuD"],
+        },
+        {
+            "name": "KLayout pin label overlapping drawing",
+            "check": lambda: ihp_pin_label_check(gds_file, top_module),
+            "techs": ["ihp-sg13g2", "ihp-sg13cmos5l"],
         },
         {
             "name": "KLayout SG13G2 DRC",
