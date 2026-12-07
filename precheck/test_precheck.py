@@ -457,6 +457,27 @@ def lef_unknown_layer(tmp_path_factory: pytest.TempPathFactory):
 
 
 @pytest.fixture(scope="session")
+def lef_shapes_outside_size(tmp_path_factory: pytest.TempPathFactory):
+    """Creates a LEF with an obstruction that extends past the macro SIZE."""
+    lef_file = tmp_path_factory.mktemp("lef") / "TEST_lef_shapes_outside_size.lef"
+    lef_data = """
+        VERSION 5.8 ;
+        MACRO TEST_lef_shapes_outside_size
+          CLASS BLOCK ;
+          ORIGIN 0 0 ;
+          SIZE 161 BY 111.52 ;
+          OBS
+            LAYER met1 ;
+              RECT 150 100 170 111.52 ;
+          END
+        END TEST_lef_shapes_outside_size
+        END LIBRARY
+    """
+    open(lef_file, "w").write(textwrap.dedent(lef_data))
+    return str(lef_file)
+
+
+@pytest.fixture(scope="session")
 def gds_invalid_layer(tmp_path_factory: pytest.TempPathFactory):
     """Creates a GDS with a layer/datatype not defined in sky130."""
     gds_file = tmp_path_factory.mktemp("gds") / "TEST_invalid_layer.gds"
@@ -929,7 +950,7 @@ def test_magic_drc_unknown_layer(gds_magic_unknown_layer: str):
 @sky130A_only
 def test_magic_lef_read_pass(gds_lef_analog_example: tuple[str, str]):
     _, lef_file = gds_lef_analog_example
-    precheck.magic_lef_read(lef_file)
+    precheck.magic_lef_read(lef_file, "TEST_analog_example")
 
 
 @magic_lef_read_only
@@ -937,13 +958,25 @@ def test_magic_lef_read_unknown_layer(lef_unknown_layer: str):
     with pytest.raises(
         precheck.PrecheckFailure, match='Don\'t know how to parse layer "OVERLAP"'
     ):
-        precheck.magic_lef_read(lef_unknown_layer)
+        precheck.magic_lef_read(lef_unknown_layer, "TEST_lef_unknown_layer")
 
 
 @magic_lef_read_only
 def test_magic_lef_read_missing_file(tmp_path: Path):
     with pytest.raises(precheck.PrecheckFailure, match="Magic LEF read failed"):
-        precheck.magic_lef_read(str(tmp_path / "missing.lef"))
+        precheck.magic_lef_read(str(tmp_path / "missing.lef"), "TEST_missing")
+
+
+@magic_lef_read_only
+def test_magic_lef_read_shapes_outside_size(lef_shapes_outside_size: str):
+    with pytest.raises(
+        precheck.PrecheckFailure,
+        match=re.escape(
+            "LEF shapes extend to (150.000, 100.000) - (170.000, 111.520), "
+            "outside the macro SIZE (0.000, 0.000) - (161.000, 111.520)"
+        ),
+    ):
+        precheck.magic_lef_read(lef_shapes_outside_size, "TEST_lef_shapes_outside_size")
 
 
 @sky130A_only

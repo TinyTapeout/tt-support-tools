@@ -54,6 +54,7 @@ def load_layers(tech: str, only_valid: bool = True):
 # Same patterns as LibreLane's MagicOutputProcessor
 MAGIC_READ_ERROR = re.compile(r"Error while reading cell(?!.*Warning:).*")
 MAGIC_LEF_READ_ERROR = re.compile(r"LEF read.*\(Error\).*")
+MAGIC_LEF_OUTSIDE_SIZE = re.compile(r"LEF shapes extend to .*")
 
 
 def run_magic(script: str, *args: str) -> subprocess.CompletedProcess[str]:
@@ -102,11 +103,14 @@ def magic_drc(gds: str, toplevel: str):
         raise PrecheckFailure("Magic DRC failed")
 
 
-def magic_lef_read(lef: str):
-    logging.info(f"Reading {lef} with magic")
+def magic_lef_read(lef: str, toplevel: str):
+    logging.info(f"Reading {lef} with magic (module={toplevel})")
 
     magic = run_magic(
-        "magic_lef_read.tcl", f"{PDK_ROOT}/{PDK_NAME}/{tech_lef[PDK_NAME]}", lef
+        "magic_lef_read.tcl",
+        f"{PDK_ROOT}/{PDK_NAME}/{tech_lef[PDK_NAME]}",
+        lef,
+        toplevel,
     )
 
     # Magic skips what it cannot parse (e.g. an unknown layer) and still exits 0,
@@ -114,6 +118,10 @@ def magic_lef_read(lef: str):
     read_errors = MAGIC_LEF_READ_ERROR.findall(magic.stdout)
     if read_errors:
         raise PrecheckFailure(f"Magic could not read the LEF: {'; '.join(read_errors)}")
+
+    outside_size = MAGIC_LEF_OUTSIDE_SIZE.search(magic.stdout)
+    if outside_size:
+        raise PrecheckFailure(outside_size.group(0))
 
     if magic.returncode != 0:
         raise PrecheckFailure("Magic LEF read failed")
@@ -579,7 +587,7 @@ def main():
         },
         {
             "name": "Magic LEF read",
-            "check": lambda: magic_lef_read(lef_file),
+            "check": lambda: magic_lef_read(lef_file, top_module),
             "techs": list(tech_lef),
         },
         {
