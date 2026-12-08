@@ -12,13 +12,13 @@ jobs:
       matrix:
         pdk: [sky130A, ihp-sg13g2, ihp-sg13cmos5l, gf180mcuD]
         
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.06
 
     env:
       PDK: ${{ matrix.pdk }}
       PDK_ROOT: /home/runner/pdk
       PROJECT_DIR: /home/runner/project
-      LIBRELANE_VERSION: '3.1.0.dev8'
+      LIBRELANE_VERSION: '3.1.0rc1'
       TT_TOOL_ARGS: --pdk ${{ matrix.pdk }}
 
     steps:
@@ -98,13 +98,13 @@ jobs:
       matrix:
         pdk: [sky130A, gf180mcuD]
 
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.06
 
     env:
       PDK_ROOT: /home/runner/pdk
       # The LibreLane tt-gds-action uses for sky130A and gf180mcuD projects (shuttles pick
       # their own)
-      LIBRELANE_VERSION: '3.0.14'
+      LIBRELANE_VERSION: '3.0.17'
 
     steps:
       - name: Check out code
