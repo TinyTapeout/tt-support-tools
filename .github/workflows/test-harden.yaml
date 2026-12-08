@@ -12,7 +12,7 @@ jobs:
       matrix:
         pdk: [sky130A, ihp-sg13g2, ihp-sg13cmos5l, gf180mcuD]
         
-    runs-on: ubuntu-24.06
+    runs-on: ubuntu-26.04
 
     env:
       PDK: ${{ matrix.pdk }}
@@ -98,7 +98,7 @@ jobs:
       matrix:
         pdk: [sky130A, gf180mcuD]
 
-    runs-on: ubuntu-24.06
+    runs-on: ubuntu-26.04
 
     env:
       PDK_ROOT: /home/runner/pdk
