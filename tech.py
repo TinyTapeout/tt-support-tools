@@ -227,7 +227,19 @@ class IHPCmos5lTech(IHPG2Tech):
     cell_doc_url = "https://raw.githubusercontent.com/IHP-GmbH/IHP-Open-PDK/refs/heads/dev/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/doc/sg13cmos5l_stdcell_typ_1p20V_25C.pdf#{ref}"
     librelane_pdk_args = "--pdk ihp-sg13cmos5l"
     cell_regexp = r"^\s*sg13cmos5l_(?P<cell_name>\S+)_(?P<cell_drive>\d+)"
-    project_top_metal_layer = "Metal4"
+    # Route up to TopMetal1, the fifth and last metal layer of
+    # sg13cmos5l. Metal4 leaves dense designs unroutable: the global
+    # router reports tens of thousands of DRC violations and detailed
+    # routing then dies with "Guide is not connected to design" for
+    # thousands of nets.
+    #
+    # The PDK's own deck already sets RT_MAX_LAYER to TopMetal1
+    # (libs.tech/librelane/config.tcl), but this value is written into
+    # src/user_config.json and that file OVERRIDES src/config.json in
+    # create_merged_config(), so the PDK default never reaches the flow.
+    # See https://github.com/TinyTapeout/tt-support-tools/issues -- the
+    # upstream fix is to stop hard-coding this per-tech value.
+    project_top_metal_layer = "TopMetal1"
     micro_librelane_config = {
         "RT_MAX_LAYER": "Metal3",
         "PDN_MULTILAYER": True,
