@@ -511,7 +511,15 @@ class Project:
         shutil.copyfile("golden_config.json", os.path.join(self.src_dir, "config.json"))
         self.harden()
 
-    def harden(self, no_docker: bool = False):
+    def librelane_env(self, no_venv: bool = False):
+        env = os.environ.copy()
+        if no_venv:
+            env["PATH"] = ":".join(
+                p for p in env["PATH"].split(":") if "/venv/" not in p
+            )
+        return env
+
+    def harden(self, no_docker: bool = False, no_venv: bool = False):
         cwd = os.getcwd()
         os.chdir(self.local_dir)
 
@@ -532,9 +540,8 @@ class Project:
 
         harden_cmd = f"python -m librelane {arg_docker} {arg_pdk_root} {arg_pdk} --run-tag wokwi --force-run-dir runs/wokwi {arg_progress} src/config_merged.json"
 
-        env = os.environ.copy()
         logging.debug(harden_cmd)
-        p = subprocess.run(harden_cmd, shell=True, env=env)
+        p = subprocess.run(harden_cmd, shell=True, env=self.librelane_env(no_venv))
         if p.returncode != 0:
             logging.error("harden failed")
             exit(1)
@@ -603,7 +610,9 @@ class Project:
             os.path.join(stats_dir, "synthesis-stats.txt"),
         )
 
-    def run_custom_librelane_flow(self, flow_name: str, no_docker: bool = False):
+    def run_custom_librelane_flow(
+        self, flow_name: str, no_docker: bool = False, no_venv: bool = False
+    ):
         logging.info(f"Running {flow_name} for {self}")
 
         # Nix/No-Docker support: Conditionally include docker flags
@@ -612,7 +621,7 @@ class Project:
         ll_cmd = f"python -m librelane {arg_docker} {self.tech.librelane_pdk_args} --run-tag wokwi --force-run-dir {self.local_dir}/runs/wokwi {self.local_dir}/src/config_merged.json --flow {flow_name}"
 
         logging.debug(ll_cmd)
-        p = subprocess.run(ll_cmd, shell=True)
+        p = subprocess.run(ll_cmd, shell=True, env=self.librelane_env(no_venv))
         if p.returncode != 0:
             logging.error("librelane failed")
             exit(1)

@@ -118,6 +118,12 @@ if __name__ == "__main__":
         default=False,
     )
     parser.add_argument(
+        "--no-venv",
+        help="Suppress Python virtual environment while running LibreLane",
+        action="store_true",
+        default=False,
+    )
+    parser.add_argument(
         "--create-user-config",
         help="create the user_config.json file with top module and source files",
         action="store_const",
@@ -192,16 +198,20 @@ if __name__ == "__main__":
         project.create_user_config()
 
     if args.harden:
-        project.harden(no_docker=args.no_docker)
+        project.harden(no_docker=args.no_docker, no_venv=args.no_venv)
 
     if args.create_tt_submission:
         project.create_tt_submission()
 
     if args.open_in_klayout:
-        project.run_custom_librelane_flow("OpenInKLayout", no_docker=args.no_docker)
+        project.run_custom_librelane_flow(
+            "OpenInKLayout", no_docker=args.no_docker, no_venv=args.no_venv
+        )
 
     if args.open_in_openroad:
-        project.run_custom_librelane_flow("OpenInOpenROAD", no_docker=args.no_docker)
+        project.run_custom_librelane_flow(
+            "OpenInOpenROAD", no_docker=args.no_docker, no_venv=args.no_venv
+        )
 
     if args.create_pdf:
         project.create_project_datasheet(args.template_version)
