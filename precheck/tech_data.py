@@ -258,8 +258,9 @@ micro_power_pins_min_width = {
     "gf180mcuD": 800,  # 0.8 um
 }
 # Layers that must stay empty in a micro tile: those that belong to the container and, for
-# sky130A and gf180mcuD, those whose spacing rules reach further than the container keeps
-# clear around a micro tile (no standard cell uses them)
+# sky130A, gf180mcuD and ihp-sg13cmos5l, those whose spacing rules reach further than the
+# container keeps clear around a micro tile, or reach the container's power vias and
+# stripes over it (no standard cell uses them)
 micro_forbidden_layers = {
     "sky130A": [
         "via3.drawing",
@@ -280,6 +281,10 @@ micro_forbidden_layers = {
         "Metal4.drawing",
         "Metal4.pin",
         "Metal4.text",
+        "Metal1.slit",
+        "Metal2.slit",
+        "Metal3.slit",
+        "Metal4.slit",
     ],
     "gf180mcuD": [
         "Via3",
