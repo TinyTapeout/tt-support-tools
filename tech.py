@@ -124,6 +124,7 @@ class Sky130Tech(Tech):
         "met3.drawing": (70, 20),
         "met3.pin": (70, 16),
         "met3.label": (70, 5),
+        "via2.drawing": (69, 44),
         "via3.drawing": (70, 44),
         "met4.drawing": (71, 20),
     }
@@ -332,6 +333,7 @@ class GF180MCUDTech(Tech):
         # Magic writes pins and their labels on the label layer
         "Metal3.pin": (42, 10),
         "Metal3.label": (42, 10),
+        "Via2.drawing": (38, 0),
         "Via3.drawing": (40, 0),
         "Metal4.drawing": (46, 0),
     }
