@@ -26,12 +26,16 @@
   "pdk::sky130A": {
     "FP_MACRO_HORIZONTAL_HALO": 0.8,
     "FP_MACRO_VERTICAL_HALO": 1,
-    "PDN_HORIZONTAL_HALO": 0.92,
+    "PDN_HORIZONTAL_HALO": 0.8,
     "PDN_VERTICAL_HALO": 0.5,
     "PDN_VPITCH": 22.08,
     "PDN_VWIDTH": 1.6,
     "PDN_VOFFSET": 7.36,
-    "PDN_VSPACING": 9.44
+    "PDN_VSPACING": 9.44,
+    "PDN_CFG": "dir::pdn_cfg.tcl",
+    "PDN_HWIDTH": 0.6,
+    "PDN_HSPACING": 0.4,
+    "PDN_HOFFSET": 104.23
   },
 
   "pdk::gf180mcuD": {
