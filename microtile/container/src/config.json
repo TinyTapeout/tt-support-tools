@@ -46,5 +46,14 @@
     "PDN_HORIZONTAL_HALO": 0.92,
     "PDN_VERTICAL_HALO": 0.92,
     "PDN_VPITCH": 38.87
+  },
+
+  "pdk::ihp-sg13cmos5l": {
+    "FP_MACRO_HORIZONTAL_HALO": 1.8,
+    "FP_MACRO_VERTICAL_HALO": 1.8,
+    "PDN_HORIZONTAL_HALO": 0.6,
+    "PDN_VERTICAL_HALO": 0.6,
+    "PDN_VWIDTH": 2.1,
+    "PDN_VPITCH": 30
   }
 }

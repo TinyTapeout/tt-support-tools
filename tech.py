@@ -250,6 +250,18 @@ class IHPCmos5lTech(IHPG2Tech):
         "PDN_HPITCH": 30.24,
         "PDN_HOFFSET": 7.56,
     }
+    gds_layers = {
+        "Metal1.drawing": (8, 0),
+        "Metal2.drawing": (10, 0),
+        "Metal3.drawing": (30, 0),
+        "Metal3.pin": (30, 2),
+        # Net names go on Metal3.text (30/25), where KLayout's layer map and Magic put
+        # them; the PDK's actual Metal3.label (30/1) is unused.
+        "Metal3.label": (30, 25),
+        "Via2.drawing": (29, 0),
+        "Via3.drawing": (49, 0),
+        "Metal4.drawing": (50, 0),
+    }
     label_layers = [
         (8, 1),  # Metal1.label
         (8, 25),  # Metal1.text
