@@ -336,6 +336,85 @@ def test_power_labels_swapped_in_the_layout_are_rejected(tmp_path):
     assert errors[0].endswith("labeled VGND in the layout")
 
 
+def keep_first_power_labels(layout, top):
+    """Erase the power labels of all but the first VPWR and VGND stripes, as KLayout's
+    streamout does on IHP."""
+    stripes = mc.micro_tile_interface(PDK).stripes
+    labels = top.shapes(
+        layout.find_layer(*mc.gds_layer(PDK, mc.pin_layer(PDK), "label"))
+    )
+    first = [pya.DBox(*stripes["VPWR"][0]), pya.DBox(*stripes["VGND"][0])]
+    for shape in list(labels.each(pya.Shapes.STexts)):
+        p = pya.DPoint(shape.dtext.x, shape.dtext.y)
+        if shape.text_string in stripes and not any(b.contains(p) for b in first):
+            labels.erase(shape)
+
+
+def tie_stripes(layout, top, stripes, touching=False):
+    """A vertical power stripe across `stripes` and a via onto each of them; with
+    `touching`, the vias onto all but the first only touch their stripe's edge."""
+    t = mc.MICRO_CONTAINER_TECH[PDK]
+    vertical = str(tech_map[PDK].micro_librelane_config["PDN_VERTICAL_LAYER"])
+    x = stripes[0][0] + 1
+    top.shapes(layout.layer(*mc.gds_layer(PDK, vertical))).insert(
+        pya.DBox(x, min(s[1] for s in stripes), x + 0.5, max(s[3] for s in stripes))
+    )
+    for index, stripe in enumerate(stripes):
+        if touching and index:
+            box = pya.DBox(x + 0.15, stripe[1] - 0.2, x + 0.35, stripe[1])
+        else:
+            c = pya.DPoint(x + 0.25, (stripe[1] + stripe[3]) / 2)
+            box = pya.DBox(c, c).enlarged(0.1)
+        top.shapes(layout.layer(*mc.gds_layer(PDK, t.stripe_via))).insert(box)
+
+
+def test_power_stripe_labeled_through_the_vertical_stripes(tmp_path):
+    """KLayout's streamout labels one stripe per net on IHP: an unlabeled stripe is fine
+    where the vertical power stripes tie it to a labeled one."""
+    stripes = mc.micro_tile_interface(PDK).stripes
+
+    def edit(layout, top):
+        keep_first_power_labels(layout, top)
+        tie_stripes(layout, top, stripes["VPWR"])
+
+    tile_dir = edited_tile(tmp_path, edit_layout=edit)
+    errors = mc.check_micro_tile(PDK, tile_dir, mc.FILLER)
+    assert [e.split(" port")[0] for e in errors] == ["VGND"] * (
+        len(stripes["VGND"]) - 1
+    )
+    assert errors[0].endswith("labeled with no power net in the layout")
+
+
+def test_power_stripe_tied_to_the_other_net_is_rejected(tmp_path):
+    stripes = mc.micro_tile_interface(PDK).stripes
+    both = sorted(stripes["VPWR"] + stripes["VGND"], key=lambda s: s[1])
+
+    def edit(layout, top):
+        keep_first_power_labels(layout, top)
+        tie_stripes(layout, top, both)
+
+    tile_dir = edited_tile(tmp_path, edit_layout=edit)
+    errors = mc.check_micro_tile(PDK, tile_dir, mc.FILLER)
+    assert len(errors) == len(both)
+    assert all(e.endswith("labeled VPWR, VGND in the layout") for e in errors)
+
+
+def test_power_stripe_only_touching_a_via_is_not_tied(tmp_path):
+    stripes = mc.micro_tile_interface(PDK).stripes
+
+    def edit(layout, top):
+        keep_first_power_labels(layout, top)
+        tie_stripes(layout, top, stripes["VPWR"], touching=True)
+
+    tile_dir = edited_tile(tmp_path, edit_layout=edit)
+    errors = mc.check_micro_tile(PDK, tile_dir, mc.FILLER)
+    unlabeled = ["VPWR"] * (len(stripes["VPWR"]) - 1) + ["VGND"] * (
+        len(stripes["VGND"]) - 1
+    )
+    assert sorted(e.split(" port")[0] for e in errors) == sorted(unlabeled)
+    assert all(e.endswith("labeled with no power net in the layout") for e in errors)
+
+
 def test_power_port_without_metal_is_rejected(tmp_path):
     x1, y1, _, y2 = mc.micro_tile_interface(PDK).stripes["VGND"][-1]
 

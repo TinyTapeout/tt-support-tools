@@ -57,6 +57,8 @@ class MicroContainerTech:
     margin_sites: Tuple[int, int]
     # Via from the pin layer up to the container's layer (tech.project_top_metal_layer)
     pin_via: str
+    # Via from the micro tile's vertical power stripes up to the pin layer
+    stripe_via: str
     # Gate area the placeholder declares on each input: the smallest gate of the library
     input_gate_area: float
     # Spacing container metal keeps from a slot, per micro tile routing layer: the worst
@@ -82,6 +84,7 @@ MICRO_CONTAINER_TECH: Dict[TechName, MicroContainerTech] = {
         site=(0.46, 2.72),
         margin_sites=(6, 1),
         pin_via="via3",
+        stripe_via="via2",
         input_gate_area=0.126,
         # li.3; met1.3a/b, met2.3a/b (> 3 um wide); met3.3c/d (> 3 um wide)
         edge_clearance={"li1": 0.17, "met1": 0.28, "met2": 0.28, "met3": 0.4},
@@ -100,6 +103,7 @@ MICRO_CONTAINER_TECH: Dict[TechName, MicroContainerTech] = {
         site=(0.56, 3.92),
         margin_sites=(6, 1),
         pin_via="Via3",
+        stripe_via="Via2",
         input_gate_area=0.396,
         # M1.2b, M2.2b, M3.2b (> 10 um wide)
         edge_clearance={"Metal1": 0.3, "Metal2": 0.3, "Metal3": 0.3},
@@ -615,13 +619,16 @@ def micro_tile_layout_path(micro_dir: str, macro: str) -> str:
 
 def check_micro_tile(pdk: TechName, micro_dir: str, macro: str) -> List[str]:
     """What keeps a micro tile out of the container: pins or power stripes off the
-    template, and power ports on metal not labeled with their net (LVS of the container
-    misses a VGND port on other metal: the substrate joins the grounds)."""
+    template, and power ports on metal not labeled with their net, on the stripe itself
+    or on a stripe tied to it by the vertical power stripes (LVS of the container misses
+    a VGND port on other metal: the substrate joins the grounds)."""
+    t = MICRO_CONTAINER_TECH[pdk]
+    tech = tech_map[pdk]
     pin = pin_layer(pdk)
     with open(os.path.join(micro_dir, f"{macro}.lef")) as f:
         lef_text = f.read()
     errors = []
-    layers = (pin, tech_map[pdk].project_top_metal_layer)
+    layers = (pin, tech.project_top_metal_layer)
     if lef_interface(lef_text, layers) != template_interface(pdk):
         errors.append(
             "pins or power stripes are not at the micro tile template positions"
@@ -632,9 +639,29 @@ def check_micro_tile(pdk: TechName, micro_dir: str, macro: str) -> List[str]:
     top = layout.cell(macro)
     if top is None:
         return errors + [f"no cell {macro} in its layout"]
-    index = layout.find_layer(*gds_layer(pdk, pin))
-    metal = pya.Region() if index is None else pya.Region(top.begin_shapes_rec(index))
-    metal.merge()
+
+    def region(layer: str) -> pya.Region:
+        index = layout.find_layer(*gds_layer(pdk, layer))
+        if index is None:
+            return pya.Region()
+        return pya.Region(top.begin_shapes_rec(index)).merged()
+
+    metal = region(pin)
+    vertical = region(str(tech.micro_librelane_config["PDN_VERTICAL_LAYER"]))
+    vias = region(t.stripe_via)
+
+    def tied(start: pya.Region) -> pya.Region:
+        """The pin layer metal tied to `start` by the vertical power stripes and vias
+        overlapping both: KLayout's streamout (IHP's default) labels only one shape per
+        layer of a power port."""
+        net = start
+        while True:
+            down = vertical.overlapping(vias.overlapping(net))
+            grown = (net + metal.overlapping(vias.overlapping(down))).merged()
+            if grown.count() == net.count():
+                return net
+            net = grown
+
     labels = {net: pya.Region() for net in POWER_NETS}
     for purpose in ("pin", "label"):
         index = layout.find_layer(*gds_layer(pdk, pin, purpose))
@@ -655,7 +682,7 @@ def check_micro_tile(pdk: TechName, micro_dir: str, macro: str) -> List[str]:
                     f"{net} port {s} on {pin} in the LEF is not all {pin} in the layout"
                 )
                 continue
-            under = metal.interacting(port)
+            under = tied(metal.interacting(port))
             nets = [
                 n for n in POWER_NETS if not under.interacting(labels[n]).is_empty()
             ]
