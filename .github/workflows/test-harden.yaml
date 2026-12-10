@@ -102,9 +102,7 @@ jobs:
 
     env:
       PDK_ROOT: /home/runner/pdk
-      # The LibreLane tt-gds-action uses for sky130A and gf180mcuD projects (shuttles pick
-      # their own)
-      LIBRELANE_VERSION: '3.0.17'
+      LIBRELANE_VERSION: '3.1.0rc1'
 
     steps:
       - name: Check out code
