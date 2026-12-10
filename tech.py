@@ -3,6 +3,7 @@ import os
 from typing import Dict, List, Literal, Pattern, Protocol, Tuple, TypedDict, Union
 
 import yaml
+from git.repo import Repo
 
 TechName = Literal["sky130A", "ihp-sg13g2", "ihp-sg13cmos5l", "gf180mcuD", "fpgaUp5k"]
 
@@ -206,6 +207,10 @@ class IHPG2Tech(Tech):
 
     def read_pdk_version(self, pdk_root: str) -> PDKVersionInfo:
         pdk_sources_file = os.path.join(pdk_root, self.pdk_name, "SOURCES")
+        if not os.path.exists(pdk_sources_file):
+            # The IHP shuttles use a git checkout of IHP-Open-PDK, which has no SOURCES
+            commit = Repo(pdk_root).head.commit.hexsha
+            return PDKVersionInfo(source="IHP-Open-PDK", version=commit)
         return parse_openpdks_pdk_version(pdk_sources_file, "IHP-Open-PDK")
 
     def load_cell_definitions(self) -> Dict[str, CellDefinition]:
