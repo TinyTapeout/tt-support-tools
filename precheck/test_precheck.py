@@ -26,9 +26,6 @@ ihp_sg13g2_only = pytest.mark.skipif(
 ihp_sg13cmos5l_only = pytest.mark.skipif(
     PDK_NAME != "ihp-sg13cmos5l", reason="test only valid for PDK=ihp-sg13cmos5l"
 )
-ihp_only = pytest.mark.skipif(
-    not PDK_NAME.startswith("ihp-"), reason="test only valid for IHP PDKs"
-)
 magic_lef_read_only = pytest.mark.skipif(
     PDK_NAME not in tech_lef, reason=f"no Magic LEF read check for PDK={PDK_NAME}"
 )
@@ -1551,51 +1548,105 @@ def test_ihp_sg13cmos5l_drc_fail(gds_ihp_drc_fail: str):
         precheck.klayout_sg13cmos5l(gds_ihp_drc_fail)
 
 
-@ihp_only
+# Layer names of the drawing, pin and pin label of metal N, per PDK
+pin_label_layer_names = {
+    "ihp-sg13g2": ("Metal{}.drawing", "Metal{}.pin", "Metal{}.text"),
+    "ihp-sg13cmos5l": ("Metal{}.drawing", "Metal{}.pin", "Metal{}.text"),
+    # Magic writes pins and their labels on the label layer
+    "gf180mcuD": ("Metal{}", "Metal{}_Label", "Metal{}_Label"),
+}
+pin_label_only = pytest.mark.skipif(
+    PDK_NAME not in pin_label_layer_names,
+    reason=f"no pin label check for PDK={PDK_NAME}",
+)
+
+
+def pin_label_layer(layout: pya.Layout, purpose: str, metal: int) -> int:
+    names = pin_label_layer_names[PDK_NAME]
+    name = names[("drawing", "pin", "label").index(purpose)].format(metal)
+    info = gds_layers[name]
+    return layout.layer(info.layer, info.data_type)
+
+
+def insert_pin_label_shapes(layout: pya.Layout, cell: pya.Cell, shapes: list):
+    for purpose, metal, coords in shapes:
+        layer = pin_label_layer(layout, purpose, metal)
+        if purpose == "label":
+            cell.shapes(layer).insert(pya.DText("A", *coords))
+        else:
+            cell.shapes(layer).insert(pya.DBox(*coords))
+
+
+def check_pin_label(gds_file: str, top_module: str, violations: int):
+    if violations:
+        with pytest.raises(
+            precheck.PrecheckFailure,
+            match=f"Klayout pin_label failed with {violations} DRC violations",
+        ):
+            precheck.pin_label_check(gds_file, top_module, PDK_NAME)
+    else:
+        precheck.pin_label_check(gds_file, top_module, PDK_NAME)
+
+
+@pin_label_only
 @pytest.mark.parametrize(
     "shapes, violations",
     [
         # pin and label over Metal1
         (
             [
-                ("Metal1.drawing", (0, 0, 2, 2)),
-                ("Metal1.pin", (0, 0, 2, 2)),
-                ("Metal1.text", (1, 1)),
+                ("drawing", 1, (0, 0, 2, 2)),
+                ("pin", 1, (0, 0, 2, 2)),
+                ("label", 1, (1, 1)),
             ],
             0,
         ),
         # pin only partly over Metal1
-        ([("Metal1.drawing", (0, 0, 2, 2)), ("Metal1.pin", (1, 0, 3, 2))], 1),
+        ([("drawing", 1, (0, 0, 2, 2)), ("pin", 1, (1, 0, 3, 2))], 1),
         # label next to Metal1
-        ([("Metal1.drawing", (0, 0, 2, 2)), ("Metal1.text", (3, 1))], 1),
+        ([("drawing", 1, (0, 0, 2, 2)), ("label", 1, (3, 1))], 1),
         # Metal2 pin and label over Metal1
         (
             [
-                ("Metal1.drawing", (0, 0, 2, 2)),
-                ("Metal2.pin", (0, 0, 2, 2)),
-                ("Metal2.text", (1, 1)),
+                ("drawing", 1, (0, 0, 2, 2)),
+                ("pin", 2, (0, 0, 2, 2)),
+                ("label", 2, (1, 1)),
             ],
             2,
         ),
     ],
 )
-def test_ihp_pin_label(tmp_path, shapes: list, violations: int):
-    gds_file = str(tmp_path / "TEST_ihp_pin_label.gds")
+def test_pin_label(tmp_path, shapes: list, violations: int):
+    gds_file = str(tmp_path / "TEST_pin_label.gds")
     layout = pya.Layout()
-    top_cell = layout.create_cell("TEST_ihp_pin_label")
-    for name, coords in shapes:
-        info = gds_layers[name]
-        layer = layout.layer(info.layer, info.data_type)
-        if name.endswith(".text"):
-            top_cell.shapes(layer).insert(pya.DText("A", *coords))
-        else:
-            top_cell.shapes(layer).insert(pya.DBox(*coords))
+    top_cell = layout.create_cell("TEST_pin_label")
+    insert_pin_label_shapes(layout, top_cell, shapes)
     layout.write(gds_file)
-    if violations:
-        with pytest.raises(
-            precheck.PrecheckFailure,
-            match=f"Klayout ihp_pin_label failed with {violations} DRC violations",
-        ):
-            precheck.ihp_pin_label_check(gds_file, "TEST_ihp_pin_label")
-    else:
-        precheck.ihp_pin_label_check(gds_file, "TEST_ihp_pin_label")
+    check_pin_label(gds_file, "TEST_pin_label", violations)
+
+
+@pin_label_only
+@pytest.mark.parametrize(
+    "metal_box, violations",
+    [
+        # Metal3 under the pin and label where the instance puts them
+        ((4, 5, 6, 7), 0),
+        # Metal3 where the pin and label are in the subcell's own coordinates
+        ((1, 4, 3, 6), 2),
+    ],
+)
+def test_pin_label_hierarchy(tmp_path, metal_box: tuple, violations: int):
+    # Pin and label in a subcell, placed mirrored and rotated by 90 degrees:
+    # (x, y) -> (y, x + 4). Metal3 is in the parent.
+    gds_file = str(tmp_path / "TEST_pin_label_hierarchy.gds")
+    layout = pya.Layout()
+    top_cell = layout.create_cell("TEST_pin_label_hierarchy")
+    sub_cell = layout.create_cell("TEST_pin_label_sub")
+    insert_pin_label_shapes(
+        layout, sub_cell, [("pin", 3, (1, 4, 3, 6)), ("label", 3, (2, 5))]
+    )
+    trans = pya.DCplxTrans(1, 90, True, 0, 4)
+    top_cell.insert(pya.DCellInstArray(sub_cell.cell_index(), trans))
+    insert_pin_label_shapes(layout, top_cell, [("drawing", 3, metal_box)])
+    layout.write(gds_file)
+    check_pin_label(gds_file, "TEST_pin_label_hierarchy", violations)

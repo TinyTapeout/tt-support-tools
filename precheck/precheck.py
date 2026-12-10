@@ -412,13 +412,13 @@ def special_cl_check(gds: str, top_module: str):
     )
 
 
-def ihp_pin_label_check(gds: str, top_module: str):
-    """Run a DRC check that IHP pins and pin labels are over their metal."""
-    extra_vars = {"thr": os.cpu_count(), "top_cell": top_module}
+def pin_label_check(gds: str, top_module: str, tech: str):
+    """Run a DRC check that pins and pin labels are over their metal (IHP and gf180mcuD)."""
+    extra_vars = {"thr": os.cpu_count(), "top_cell": top_module, "tech": tech}
     klayout_drc(
         gds=gds,
-        check="ihp_pin_label",
-        script="ihp_pin_label.drc",
+        check="pin_label",
+        script="pin_label.drc",
         extra_vars=extra_vars,
     )
 
@@ -467,7 +467,7 @@ def analog_pin_check(
 
             if connected and not expected_pc:
                 raise PrecheckFailure(
-                    f"Analog pin `ua[{pin}]` is connected to some metal but `analog_pins` is set to {analog_pins} in `info.yaml`. Either increase `analog_pins` to at least {pin+1}, or remove any metal or via adjacent to `ua[{pin}]`."
+                    f"Analog pin `ua[{pin}]` is connected to some metal but `analog_pins` is set to {analog_pins} in `info.yaml`. Either increase `analog_pins` to at least {pin + 1}, or remove any metal or via adjacent to `ua[{pin}]`."
                 )
             elif connected and not expected_pd:
                 raise PrecheckFailure(
@@ -623,12 +623,12 @@ def main():
                 "pin_label_purposes_overlapping_drawing",
                 "pin_label_purposes_overlapping_drawing.rb.drc",
             ),
-            "techs": ["sky130A", "gf180mcuD"],
+            "techs": ["sky130A"],
         },
         {
             "name": "KLayout pin label overlapping drawing",
-            "check": lambda: ihp_pin_label_check(gds_file, top_module),
-            "techs": ["ihp-sg13g2", "ihp-sg13cmos5l"],
+            "check": lambda: pin_label_check(gds_file, top_module, tech),
+            "techs": ["ihp-sg13g2", "ihp-sg13cmos5l", "gf180mcuD"],
         },
         {
             "name": "KLayout SG13G2 DRC",
