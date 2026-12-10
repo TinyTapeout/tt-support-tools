@@ -20,3 +20,6 @@ sg13g2_mr.lydrc:
   with the following minimum density rules disabled:
   - M1.j, M2.j, M3.j, M4.j, M5.j
   - M1Fil.h, M2Fil.h, M3Fil.h, M4Fil.h, M5Fil.h
+
+ihp_pin_label.drc: pins and pin labels must be over the drawing of their metal,
+  like pin_label_purposes_overlapping_drawing.rb.drc does for sky130A layers.

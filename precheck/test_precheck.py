@@ -26,6 +26,9 @@ ihp_sg13g2_only = pytest.mark.skipif(
 ihp_sg13cmos5l_only = pytest.mark.skipif(
     PDK_NAME != "ihp-sg13cmos5l", reason="test only valid for PDK=ihp-sg13cmos5l"
 )
+ihp_only = pytest.mark.skipif(
+    not PDK_NAME.startswith("ihp-"), reason="test only valid for IHP PDKs"
+)
 magic_lef_read_only = pytest.mark.skipif(
     PDK_NAME not in tech_lef, reason=f"no Magic LEF read check for PDK={PDK_NAME}"
 )
@@ -1546,3 +1549,53 @@ def test_ihp_sg13cmos5l_drc_fail(gds_ihp_drc_fail: str):
         match="Klayout sg13cmos5l failed with 1 DRC violations",
     ):
         precheck.klayout_sg13cmos5l(gds_ihp_drc_fail)
+
+
+@ihp_only
+@pytest.mark.parametrize(
+    "shapes, violations",
+    [
+        # pin and label over Metal1
+        (
+            [
+                ("Metal1.drawing", (0, 0, 2, 2)),
+                ("Metal1.pin", (0, 0, 2, 2)),
+                ("Metal1.text", (1, 1)),
+            ],
+            0,
+        ),
+        # pin only partly over Metal1
+        ([("Metal1.drawing", (0, 0, 2, 2)), ("Metal1.pin", (1, 0, 3, 2))], 1),
+        # label next to Metal1
+        ([("Metal1.drawing", (0, 0, 2, 2)), ("Metal1.text", (3, 1))], 1),
+        # Metal2 pin and label over Metal1
+        (
+            [
+                ("Metal1.drawing", (0, 0, 2, 2)),
+                ("Metal2.pin", (0, 0, 2, 2)),
+                ("Metal2.text", (1, 1)),
+            ],
+            2,
+        ),
+    ],
+)
+def test_ihp_pin_label(tmp_path, shapes: list, violations: int):
+    gds_file = str(tmp_path / "TEST_ihp_pin_label.gds")
+    layout = pya.Layout()
+    top_cell = layout.create_cell("TEST_ihp_pin_label")
+    for name, coords in shapes:
+        info = gds_layers[name]
+        layer = layout.layer(info.layer, info.data_type)
+        if name.endswith(".text"):
+            top_cell.shapes(layer).insert(pya.DText("A", *coords))
+        else:
+            top_cell.shapes(layer).insert(pya.DBox(*coords))
+    layout.write(gds_file)
+    if violations:
+        with pytest.raises(
+            precheck.PrecheckFailure,
+            match=f"Klayout ihp_pin_label failed with {violations} DRC violations",
+        ):
+            precheck.ihp_pin_label_check(gds_file, "TEST_ihp_pin_label")
+    else:
+        precheck.ihp_pin_label_check(gds_file, "TEST_ihp_pin_label")
