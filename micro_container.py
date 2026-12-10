@@ -120,6 +120,31 @@ MICRO_CONTAINER_TECH: Dict[TechName, MicroContainerTech] = {
         # largest spacing of the standard cell layers
         slot_gap=3.92,
     ),
+    "ihp-sg13cmos5l": MicroContainerTech(
+        site=(0.48, 3.78),
+        margin_sites=(6, 1),
+        pin_via="Via3",
+        stripe_via="Via2",
+        input_gate_area=0.0975,
+        # M1.f, M2.f, M3.f (> 10 um wide)
+        edge_clearance={"Metal1": 0.6, "Metal2": 0.6, "Metal3": 0.6},
+        # M1.b, M2.b, M3.b
+        router_spacing={"Metal1": 0.18, "Metal2": 0.21, "Metal3": 0.21},
+        # V3.a via with V3.c1/M4.c1 enclosure on all sides; landing pads above M3.d (min
+        # area), three Metal3 tracks (0.42 um) above the pins: the slot ends 1.68 um
+        # above the top pin
+        via_pad=(0.29, 0.29),
+        landing=(0.6, 0.29),
+        jump=1.26,
+        landing_clearance=0.6,
+        via_size=0.19,
+        bridge_half_width=0.145,
+        # NW.b1 (1.8 um, NWell of a different net), the largest spacing of the standard
+        # cell layers. Not a row: OpenROAD's cut_rows drops the rows above the upper slots
+        # (whose rails tie the container's power stripes together) unless three fit
+        # between the slots' 1.8 um halo and the core top
+        slot_gap=1.8,
+    ),
 }
 
 
