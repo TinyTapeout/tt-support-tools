@@ -3,7 +3,7 @@
 #
 # Pins and pin labels must be over the drawing of their metal.
 
-source($input, $top_cell)
+src = source($input, $top_cell)
 report("Pin and label over metal", $report)
 deep
 threads($thr)
@@ -40,18 +40,25 @@ metals = {
 }[$tech]
 raise "pin_label.drc: unknown tech '#{$tech}'" unless metals
 
+# Cells of the PDK's hard IP macros are left out: the gf180mcu SRAM macros
+# have internal labels beside their metal, which projects cannot change.
+ip_cells = {
+  "gf180mcuD" => ["gf180mcu_*_ip_sram__*"],
+}.fetch($tech, [])
+ip_cells.each { |pattern| src = src.select("-#{pattern}") }
+
 metals.each do |name, (layer, drawing_dt, pin_dts, label_dts)|
-  drawing = polygons(layer, drawing_dt)
+  drawing = src.polygons(layer, drawing_dt)
 
   pin_dts.each do |dt|
-    polygons(layer, dt).not(drawing).output(
+    src.polygons(layer, dt).not(drawing).output(
       "#{name}.pin.#{dt}",
       "#{name} pin (#{layer}/#{dt}) not over #{name} drawing (#{layer}/#{drawing_dt})"
     )
   end
 
   label_dts.each do |dt|
-    labels(layer, dt).not_interacting(drawing).output(
+    src.labels(layer, dt).not_interacting(drawing).output(
       "#{name}.label.#{dt}",
       "#{name} label (#{layer}/#{dt}) not over #{name} drawing (#{layer}/#{drawing_dt})"
     )

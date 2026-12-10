@@ -1650,3 +1650,20 @@ def test_pin_label_hierarchy(tmp_path, metal_box: tuple, violations: int):
     insert_pin_label_shapes(layout, top_cell, [("drawing", 3, metal_box)])
     layout.write(gds_file)
     check_pin_label(gds_file, "TEST_pin_label_hierarchy", violations)
+
+
+@gf180mcuD_only
+def test_pin_label_sram_macro(tmp_path):
+    # The gf180mcu SRAM macros have labels beside their metal
+    gds_file = str(tmp_path / "TEST_pin_label_sram.gds")
+    layout = pya.Layout()
+    top_cell = layout.create_cell("TEST_pin_label_sram")
+    sram_cell = layout.create_cell("gf180mcu_fd_ip_sram__sram64x8m8wm1")
+    leaf_cell = layout.create_cell("ypass_gate_64x8m81_0")
+    insert_pin_label_shapes(
+        layout, leaf_cell, [("drawing", 2, (0, 0, 2, 2)), ("label", 2, (3, 1))]
+    )
+    sram_cell.insert(pya.DCellInstArray(leaf_cell.cell_index(), pya.DTrans()))
+    top_cell.insert(pya.DCellInstArray(sram_cell.cell_index(), pya.DTrans()))
+    layout.write(gds_file)
+    check_pin_label(gds_file, "TEST_pin_label_sram", 0)
