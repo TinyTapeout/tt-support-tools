@@ -110,6 +110,18 @@
   show: styling;
   show: styling_set_par;
 
+  // set link colour for standalone projects - determined by default address value
+  // actual colour is set by the shuttle datasheet config when project is merged
+  show link: this => {
+    if address == "----" {
+      set text(colours.LINK_DEFAULT)
+      this
+    } else {
+      this
+    }
+  }
+
+
   // make fake heading - this is the one that gets shown in the table of contents
   // which has the nice address marker next to it
   let fake_heading = block(
