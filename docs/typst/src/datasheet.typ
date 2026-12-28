@@ -193,8 +193,15 @@
   set heading(offset: 2)
 
   // ensure each figure and footnote is only counted within its project
-  // format numbering as "<project_address>.<figure_count>"
-  let project_numbering(count) = {address.trim("-", at: start) + "." + str(count)}
+  // format numbering as "<project_address>.<figure_count>" where possible
+  // otherwise just <figure_count> when rendering for a single project
+  let project_numbering(count) = {
+    if address == "----" {
+      str(count)
+    } else {
+      address.trim("-", at: start) + "." + str(count)
+    }
+  }
 
   counter(figure.where(kind: image)).update(0)
   counter(footnote).update(0)
