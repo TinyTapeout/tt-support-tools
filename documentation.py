@@ -188,7 +188,6 @@ class Docs:
             elif info["type"] == "group":
 
                 # write group doc
-                group_md_path = f"projects/{info['macro']}/docs/info.md"
                 group_typ_path = f"projects/{info['macro']}/docs/doc.typ"
                 DocsHelper.write_doc(
                     path=os.path.abspath(group_typ_path),
@@ -196,7 +195,9 @@ class Docs:
                     content=DocsHelper.populate_template_tags(
                         info=info,
                         danger_info=danger_info,
-                        docs=DocsHelper.get_docs_as_typst(group_md_path),
+                        docs=DocsHelper.get_docs_as_typst(
+                            self.script_dir, f"projects/{info['macro']}", info["macro"]
+                        ),
                         template_version=template_version,
                     ),
                 )
@@ -218,9 +219,8 @@ class Docs:
                 for _, subtile_info in temp_subtile_projects.items():
                     partial_doc_path = DocsHelper.subtile_docs_dir(subtile_info)
                     if not os.path.isdir(partial_doc_path):
-                        partial_doc_path = f"projects/{subtile_info['macro']}/docs"
-                    typ_path = os.path.join(partial_doc_path, "doc.typ")
-                    md_path = os.path.join(partial_doc_path, "info.md")
+                        partial_doc_path = f"projects/{subtile_info['macro']}"
+                    typ_path = os.path.join(partial_doc_path, "docs/doc.typ")
 
                     DocsHelper.write_doc(
                         path=typ_path,
@@ -228,7 +228,9 @@ class Docs:
                         content=DocsHelper.populate_template_tags(
                             info=subtile_info,
                             danger_info=danger_info,
-                            docs=DocsHelper.get_docs_as_typst(md_path),
+                            docs=DocsHelper.get_docs_as_typst(
+                                self.script_dir, partial_doc_path, subtile_info["macro"]
+                            ),
                             template_version=template_version,
                         ),
                     )
@@ -248,7 +250,6 @@ class Docs:
                 temp_subtile_projects = {}
 
             elif info["type"] == "project":
-                project_md_path = f"projects/{info['macro']}/docs/info.md"
                 project_typ_path = f"projects/{info['macro']}/docs/doc.typ"
 
                 DocsHelper.write_doc(
@@ -257,7 +258,9 @@ class Docs:
                     content=DocsHelper.populate_template_tags(
                         info=info,
                         danger_info=danger_info,
-                        docs=DocsHelper.get_docs_as_typst(project_md_path),
+                        docs=DocsHelper.get_docs_as_typst(
+                            self.script_dir, f"projects/{info['macro']}", info["macro"]
+                        ),
                         template_version=template_version,
                     ),
                 )
