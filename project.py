@@ -658,7 +658,7 @@ class Project:
             project_template = f.read()
 
         result = DocsHelper.get_docs_as_typst(
-            os.path.join(self.local_dir, "docs/info.md")
+            SCRIPT_DIR, self.local_dir, self.info.top_module
         )
 
         content = {

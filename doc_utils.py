@@ -139,17 +139,18 @@ class DocsHelper:
         return pin_table
 
     @staticmethod
-    def get_docs_as_typst(path: str) -> str:
+    def get_docs_as_typst(script_dir: str, project_path: str, top_module: str) -> str:
         """
         Run pandoc to convert a given file to typst
         """
+        PANDOC_FILTER_DIR = os.path.join(script_dir, "docs/filters")
+
         # enable/disable certain extensions
         # see all with `pandoc --list-extensions=markdown`
         # documentation at https://pandoc.org/MANUAL.html
         # in general, these extensions should offer some additional formatting options whilst still
         # remaining similar to github flavoured markdown
         pandoc_extensions = [
-            "-auto_identifiers",
             "+autolink_bare_uris",
             "-citations",
             "-definition_lists",
@@ -161,13 +162,16 @@ class DocsHelper:
         ]
         pandoc_command = [
             "pandoc",
-            path,
+            os.path.join(project_path, "docs/info.md"),
             "--shift-heading-level-by=-1",
             "-f",
             f"markdown{''.join(pandoc_extensions)}",
             "-t",
             "typst-citations",
             "--wrap=preserve",
+            "--lua-filter",
+            str(os.path.join(PANDOC_FILTER_DIR, "unique_section_labels.lua")),
+            f"--variable=USER_TOP={top_module}",
         ]
         logging.info(pandoc_command)
 
