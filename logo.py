@@ -63,9 +63,11 @@ class LogoGenerator:
         pixel_size = self.tech.logo_pixel_size
         lib = gdstk.Library()
         cell = lib.new_cell(f"tt_logo_{variant}")
+        logo_width = img.width * pixel_size
+        logo_height = img.height * pixel_size
         boundary = gdstk.rectangle(
             (0, 0),
-            (img.width * pixel_size, img.height * pixel_size),
+            (logo_width, logo_height),
             layer=self.tech.prboundary_layer[0],
             datatype=self.tech.prboundary_layer[1],
         )
@@ -83,6 +85,16 @@ class LogoGenerator:
                         datatype=self.tech.logo_layer[1],
                     )
                     cell.add(rect)
+
+        margin = self.tech.logo_nofill_margin
+        for layer, datatype in self.tech.logo_nofill_layers:
+            nofill_rect = gdstk.rectangle(
+                (-margin, -margin),
+                (logo_width + margin, logo_height + margin),
+                layer=layer,
+                datatype=datatype,
+            )
+            cell.add(nofill_rect)
 
         lib.write_gds(gds_file)
 

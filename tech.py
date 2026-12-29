@@ -57,6 +57,10 @@ class Tech(Protocol):
     logo_layer_name: str
     """ Logo pixel size in microns """
     logo_pixel_size: float
+    """ List of GDS layer/datatype pairs for nofill layers over the logo area """
+    logo_nofill_layers: List[Tuple[int, int]]
+    """ Extra space in microns around the logo area where nofill should be applied """
+    logo_nofill_margin: float
 
     def read_pdk_version(self, pdk_root: str) -> PDKVersionInfo:
         raise NotImplementedError()
@@ -146,6 +150,11 @@ class Sky130Tech(Tech):
     logo_layer = (71, 20)  # met4.drawing
     logo_layer_name = "met4"
     logo_pixel_size = 0.5  # um
+    logo_nofill_layers = [
+        (112, 4),  # cmm4.waffleDrop
+        (117, 4),  # cmm5.waffleDrop
+    ]
+    logo_nofill_margin = 1.0  # um
 
     def read_pdk_version(self, pdk_root: str) -> PDKVersionInfo:
         pdk_sources_file = os.path.join(pdk_root, "sky130A", "SOURCES")
@@ -204,6 +213,12 @@ class IHPG2Tech(Tech):
     logo_layer = (67, 0)  # Metal5.drawing
     logo_layer_name = "Metal5"
     logo_pixel_size = 0.25  # um
+    logo_nofill_layers = [
+        (67, 23),  # Metal5.nofill
+        (126, 23),  # TopMetal1.nofill
+        (134, 23),  # TopMetal2.nofill
+    ]
+    logo_nofill_margin = 0.5  # um
 
     def read_pdk_version(self, pdk_root: str) -> PDKVersionInfo:
         pdk_sources_file = os.path.join(pdk_root, self.pdk_name, "SOURCES")
@@ -278,6 +293,12 @@ class IHPCmos5lTech(IHPG2Tech):
     ]
     logo_layer = (50, 0)  # Metal4.drawing
     logo_layer_name = "Metal4"
+    logo_pixel_size = 0.25  # um
+    logo_nofill_layers = [
+        (50, 23),  # Metal4.nofill
+        (126, 23),  # TopMetal1.nofill
+    ]
+    logo_nofill_margin = 0.5  # um
 
 
 class GF180MCUDTech(Tech):
@@ -364,6 +385,11 @@ class GF180MCUDTech(Tech):
     logo_layer = (46, 0)  # Metal4
     logo_layer_name = "Metal4"
     logo_pixel_size = 0.325  # um
+    logo_nofill_layers = [
+        (46, 5),  # Metal4_BLK
+        (81, 5),  # Metal5_BLK
+    ]
+    logo_nofill_margin = 0.65  # um
 
     def read_pdk_version(self, pdk_root: str) -> PDKVersionInfo:
         pdk_sources_file = os.path.join(pdk_root, "gf180mcuD", "SOURCES")
@@ -402,6 +428,8 @@ class FpgaTech(Tech):
     logo_layer = (0, 0)
     logo_layer_name = ""
     logo_pixel_size = 0
+    logo_nofill_layers = []
+    logo_nofill_margin = 0
     read_pdk_version = Tech.read_pdk_version
     load_cell_definitions = Tech.load_cell_definitions
 
