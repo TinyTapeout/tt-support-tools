@@ -14,7 +14,7 @@ import yaml
 from git.repo import Repo
 
 import git_utils
-from config_utils import override_config, read_config, write_config
+from config_utils import ConfigFileError, override_config, read_config, write_config
 from doc_utils import DocsHelper
 from librelane_utils import librelane_user_config, write_oas, write_pdk_json
 from markdown_utils import limit_markdown_headings
@@ -152,23 +152,40 @@ class Project:
         yosys_cmd = 'yowasp-yosys -qp "$YOSYS_CMD"'
         return subprocess.run(yosys_cmd, shell=True, env=env, capture_output=no_output)
 
+    def get_verilog_include_flags(self) -> str:
+        try:
+            config = read_config(os.path.join(self.src_dir, "config"), ("json", "yaml"))
+        except ConfigFileError:
+            return ""
+        raw_dirs = config.get("VERILOG_INCLUDE_DIRS", [])
+        if isinstance(raw_dirs, str):
+            raw_dirs = [raw_dirs]
+        flags = []
+        for entry in raw_dirs:
+            rel = entry[5:] if isinstance(entry, str) and entry.startswith("dir::") else entry
+            path = rel if os.path.isabs(rel) else os.path.join(self.src_dir, rel)
+            flags.append(f"-I{path}")
+        return " ".join(flags)
+
     def check_ports(self, include_power_ports: bool = False):
         top = self.get_macro_name()
         if not self.is_user_project and self.is_chip_rom():
             return  # Chip ROM is auto generated, so we don't have the verilog yet
         sources = [os.path.join(self.src_dir, src) for src in self.sources]
         source_list = " ".join(sources)
+        inc_flags = self.get_verilog_include_flags()
+        inc_prefix = f"{inc_flags} " if inc_flags else ""
 
         json_file = "ports.json"
 
         # Heuristic - try reading just the first source file, if that fails, try all of them
         p = self.run_yosys(
-            f"read_verilog -lib -sv {sources[0]}; hierarchy -top {top} ; proc; write_json {json_file}",
+            f"read_verilog -lib -sv {inc_prefix}{sources[0]}; hierarchy -top {top} ; proc; write_json {json_file}",
             True,
         )
         if p.returncode != 0:
             p = self.run_yosys(
-                f"read_verilog -lib -sv {source_list}; hierarchy -top {top} ; proc; write_json {json_file}"
+                f"read_verilog -lib -sv {inc_prefix}{source_list}; hierarchy -top {top} ; proc; write_json {json_file}"
             )
         if p.returncode != 0:
             logging.error(f"yosys port read failed for {self}")
